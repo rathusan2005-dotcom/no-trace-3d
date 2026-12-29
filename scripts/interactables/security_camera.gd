@@ -40,7 +40,9 @@ var _spark_light: OmniLight3D
 var _hitbox: StaticBody3D
 var _cone_mesh: ImmediateMesh
 var _cone_inst: MeshInstance3D
-var _cone_mat: StandardMaterial3D
+var _cone_mat: Material
+var _cone_shader_mat: ShaderMaterial = null
+var _cone_fallback_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -155,12 +157,25 @@ func _build_vision_cone() -> void:
 	_cone_inst.mesh = _cone_mesh
 	_cone_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	_cone_mat = StandardMaterial3D.new()
-	_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_cone_mat.render_priority = 2
-	_cone_mat.albedo_color = Color(0.24, 0.86, 1.0, 0.22)
+	var vision_shader: Shader = null
+	if ResourceLoader.exists("res://assets/shaders/vision_cone.gdshader"):
+		vision_shader = load("res://assets/shaders/vision_cone.gdshader") as Shader
+	if vision_shader != null:
+		_cone_shader_mat = ShaderMaterial.new()
+		_cone_shader_mat.shader = vision_shader
+		_cone_shader_mat.render_priority = 2
+		_cone_shader_mat.set_shader_parameter("cone_color", Color(0.37, 0.76, 0.83, 1.0))
+		_cone_shader_mat.set_shader_parameter("peak_alpha", 0.26)
+		_cone_shader_mat.set_shader_parameter("edge_boost", 0.0)
+		_cone_mat = _cone_shader_mat
+	else:
+		_cone_fallback_mat = StandardMaterial3D.new()
+		_cone_fallback_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_cone_fallback_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cone_fallback_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cone_fallback_mat.render_priority = 2
+		_cone_fallback_mat.albedo_color = Color(0.37, 0.76, 0.83, 0.26)
+		_cone_mat = _cone_fallback_mat
 	add_child(_cone_inst)
 
 
@@ -410,29 +425,114 @@ func _update_led_visuals() -> void:
 
 
 func _draw_vision_cone() -> void:
-	if _cone_mesh == null or _cone_inst == null or not _cone_inst.visible:
+	if _cone_mesh == null or _cone_inst == null:
 		return
 	_cone_mesh.clear_surfaces()
+	if state == State.DISABLED or state == State.SHOT or not _cone_inst.visible:
+		return
 
-	var col: Color = Color(0.24, 0.86, 1.0, 0.22)
+	var cone_col: Color = Color(0.37, 0.76, 0.83, 1.0)
+	var peak_a: float = 0.26
 	if state == State.ALERT:
-		col = Color(1.0, 0.22, 0.18, 0.34)
+		cone_col = Color(1.0, 0.20, 0.22, 1.0)
+		peak_a = 0.50
 	elif state == State.SUSPICIOUS:
-		col = Color(1.0, 0.74, 0.22, 0.30)
-	_cone_mat.albedo_color = col
+		cone_col = Color(1.0, 0.68, 0.22, 1.0)
+		peak_a = 0.40
+	var edge_boost: float = 0.25 if state == State.ALERT else 0.0
 
-	var local_ground_y: float = (ground_y + 0.06) - global_position.y
-	var apex: Vector3 = Vector3(0.0, local_ground_y, 0.0)
+	if _cone_shader_mat != null:
+		_cone_shader_mat.set_shader_parameter("cone_color", cone_col)
+		_cone_shader_mat.set_shader_parameter("peak_alpha", peak_a)
+		_cone_shader_mat.set_shader_parameter("edge_boost", edge_boost)
+	elif _cone_fallback_mat != null:
+		_cone_fallback_mat.albedo_color = Color(cone_col.r, cone_col.g, cone_col.b, peak_a)
+
+	var cam_pos: Vector3 = global_position
+	var ray_origin: Vector3 = Vector3(cam_pos.x, ground_y + 0.95, cam_pos.z)
+	var world_yaw: float = global_rotation.y + _current_local_yaw
 	var half_rad: float = deg_to_rad(cone_half_angle_deg)
-	var steps: int = 16
+	var steps: int = 24
+	var ray_mask: int = 1 | (1 << 6)
+
+	var world: World3D = get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+
+	var smoke_centers: Array[Vector3] = []
+	var smoke_radii: Array[float] = []
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		for smoke: Node in tree.get_nodes_in_group("smoke_clouds"):
+			if smoke is SmokeCanister:
+				var sc: SmokeCanister = smoke as SmokeCanister
+				if sc.is_deployed and sc.cloud_radius > 0.0:
+					var spos: Vector3 = sc.global_position if sc.is_inside_tree() else sc.position
+					smoke_centers.append(spos + Vector3(0.0, 1.1, 0.0))
+					smoke_radii.append(sc.cloud_radius)
+			elif smoke is Node3D:
+				var s3d: Node3D = smoke as Node3D
+				var r_val: Variant = s3d.get("cloud_radius")
+				var r: float = float(r_val) if r_val != null else 3.4
+				if r > 0.0:
+					smoke_centers.append(s3d.global_position + Vector3(0.0, 1.1, 0.0))
+					smoke_radii.append(r)
+
+	var sample_pts: Array[Vector3] = []
+	var sample_dists: Array[float] = []
+	var sample_afs: Array[float] = []
+	for i: int in (steps + 1):
+		var frac: float = float(i) / float(steps)
+		var af: float = lerpf(-1.0, 1.0, frac)
+		var a_i: float = world_yaw + lerpf(-half_rad, half_rad, frac)
+		var dir: Vector3 = Vector3(sin(a_i), 0.0, cos(a_i))
+		var hit_dist: float = sight_range
+		if space != null:
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				ray_origin,
+				ray_origin + dir * sight_range,
+				ray_mask
+			)
+			var hit: Dictionary = space.intersect_ray(q)
+			if not hit.is_empty():
+				var hit_pos: Vector3 = hit["position"] as Vector3
+				hit_dist = maxf(0.25, ray_origin.distance_to(hit_pos) - 0.08)
+		for si: int in smoke_centers.size():
+			hit_dist = _clip_ray_against_smoke(ray_origin, dir, hit_dist, smoke_centers[si], smoke_radii[si])
+		var world_sample: Vector3 = Vector3(cam_pos.x + dir.x * hit_dist, ground_y + 0.06, cam_pos.z + dir.z * hit_dist)
+		sample_pts.append(to_local(world_sample))
+		sample_dists.append(hit_dist)
+		sample_afs.append(af)
+
+	var local_apex: Vector3 = to_local(Vector3(cam_pos.x, ground_y + 0.06, cam_pos.z))
+	var denom_range: float = maxf(sight_range, 0.1)
 
 	_cone_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _cone_mat)
 	for i: int in steps:
-		var a0: float = _current_local_yaw - half_rad + (2.0 * half_rad) * (float(i) / float(steps))
-		var a1: float = _current_local_yaw - half_rad + (2.0 * half_rad) * (float(i + 1) / float(steps))
-		var p0: Vector3 = apex + Vector3(sin(a0) * sight_range, 0.0, cos(a0) * sight_range)
-		var p1: Vector3 = apex + Vector3(sin(a1) * sight_range, 0.0, cos(a1) * sight_range)
-		_cone_mesh.surface_add_vertex(apex)
-		_cone_mesh.surface_add_vertex(p0)
-		_cone_mesh.surface_add_vertex(p1)
+		var d0: float = sample_dists[i]
+		var d1: float = sample_dists[i + 1]
+		var af0: float = sample_afs[i]
+		var af1: float = sample_afs[i + 1]
+		_cone_mesh.surface_set_uv(Vector2(0.0, (af0 + af1) * 0.5))
+		_cone_mesh.surface_add_vertex(local_apex)
+		_cone_mesh.surface_set_uv(Vector2(d0 / denom_range, af0))
+		_cone_mesh.surface_add_vertex(sample_pts[i])
+		_cone_mesh.surface_set_uv(Vector2(d1 / denom_range, af1))
+		_cone_mesh.surface_add_vertex(sample_pts[i + 1])
 	_cone_mesh.surface_end()
+
+
+func _clip_ray_against_smoke(origin: Vector3, dir: Vector3, max_dist: float, center: Vector3, radius: float) -> float:
+	var oc: Vector3 = origin - center
+	var b: float = oc.dot(dir)
+	var c: float = oc.length_squared() - radius * radius
+	if c <= 0.0:
+		return minf(max_dist, 0.35)
+	if b >= 0.0:
+		return max_dist
+	var disc: float = b * b - c
+	if disc < 0.0:
+		return max_dist
+	var t_entry: float = -b - sqrt(disc)
+	if t_entry < 0.0:
+		return max_dist
+	return minf(max_dist, maxf(0.35, t_entry))

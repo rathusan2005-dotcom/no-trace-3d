@@ -10,14 +10,14 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest, repeat_disable;
 
 uniform float u_pixel_size : hint_range(1.0, 6.0) = 2.6;
-uniform float u_retro_dither : hint_range(0.0, 1.0) = 0.50;
+uniform float u_retro_dither : hint_range(0.0, 1.0) = 0.55;
 uniform float u_color_steps = 28.0;
-uniform float u_contrast = 1.08;
-uniform float u_saturation = 1.18;
+uniform float u_contrast = 1.10;
+uniform float u_saturation = 1.24;
 uniform float u_grain_strength = 0.0095;
-uniform float u_vignette_strength = 0.27;
-uniform vec3 u_shadow_tint = vec3(0.80, 0.96, 1.10);
-uniform vec3 u_shadow_floor = vec3(0.014, 0.026, 0.044);
+uniform float u_vignette_strength = 0.28;
+uniform vec3 u_shadow_tint = vec3(0.82, 0.97, 1.10);
+uniform vec3 u_shadow_floor = vec3(0.009, 0.017, 0.030);
 uniform float u_impact_sin_city : hint_range(0.0, 1.0) = 0.0;
 
 float hash12(vec2 p) {

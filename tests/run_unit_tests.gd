@@ -243,6 +243,7 @@ func _test_clusters_and_shaders() -> void:
 		"res://assets/shaders/noir_outlines.gdshader",
 		"res://assets/shaders/noir_grade_2d.gdshader",
 		"res://assets/shaders/chain_link.gdshader",
+		"res://assets/shaders/vision_cone.gdshader",
 	]:
 		var sh: Shader = load(sp) as Shader
 		_assert(sh != null, "shader loads: %s" % sp.get_file())

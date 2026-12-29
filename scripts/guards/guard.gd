@@ -55,7 +55,9 @@ var _nav_agent: NavigationAgent3D
 var _flashlight: SpotLight3D
 var _vision_mesh: ImmediateMesh
 var _vision_inst: MeshInstance3D
-var _vision_mat: StandardMaterial3D
+var _vision_mat: Material
+var _vision_shader_mat: ShaderMaterial = null
+var _vision_fallback_mat: StandardMaterial3D = null
 var _ring_mat: StandardMaterial3D
 var _laser_mesh: ImmediateMesh
 var _laser_inst: MeshInstance3D
@@ -147,12 +149,25 @@ func _setup_vision_cone() -> void:
 	_vision_inst = MeshInstance3D.new()
 	_vision_inst.mesh = _vision_mesh
 	_vision_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_vision_mat = StandardMaterial3D.new()
-	_vision_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_vision_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_vision_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_vision_mat.render_priority = 2
-	_vision_mat.albedo_color = Color(0.28, 0.82, 0.98, 0.24)
+	var vision_shader: Shader = null
+	if ResourceLoader.exists("res://assets/shaders/vision_cone.gdshader"):
+		vision_shader = load("res://assets/shaders/vision_cone.gdshader") as Shader
+	if vision_shader != null:
+		_vision_shader_mat = ShaderMaterial.new()
+		_vision_shader_mat.shader = vision_shader
+		_vision_shader_mat.render_priority = 2
+		_vision_shader_mat.set_shader_parameter("cone_color", Color(0.37, 0.76, 0.83, 1.0))
+		_vision_shader_mat.set_shader_parameter("peak_alpha", 0.28)
+		_vision_shader_mat.set_shader_parameter("edge_boost", 0.0)
+		_vision_mat = _vision_shader_mat
+	else:
+		_vision_fallback_mat = StandardMaterial3D.new()
+		_vision_fallback_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_vision_fallback_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_vision_fallback_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_vision_fallback_mat.render_priority = 2
+		_vision_fallback_mat.albedo_color = Color(0.37, 0.76, 0.83, 0.28)
+		_vision_mat = _vision_fallback_mat
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -811,13 +826,24 @@ func _draw_vision_cone() -> void:
 	_vision_mesh.clear_surfaces()
 	var range_d: float = 6.8 if _in_dark_room else sight_range
 	var other_floor: bool = _is_other_floor()
-	var alpha_mult: float = 0.35 if other_floor else 1.0
-	var col: Color = Color(0.26, 0.82, 0.98, 0.24 * alpha_mult)
+	var alpha_mult: float = 0.32 if other_floor else 1.0
+
+	var cone_col: Color = Color(0.37, 0.76, 0.83, 1.0)
+	var peak_a: float = 0.28 * alpha_mult
 	if state == State.ALERT:
-		col = Color(1.0, 0.22, 0.18, 0.34 * alpha_mult)
+		cone_col = Color(1.0, 0.20, 0.22, 1.0)
+		peak_a = 0.50 * alpha_mult
 	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
-		col = Color(1.0, 0.74, 0.22, 0.30 * alpha_mult)
-	_vision_mat.albedo_color = col
+		cone_col = Color(1.0, 0.68, 0.22, 1.0)
+		peak_a = 0.40 * alpha_mult
+	var edge_boost: float = 0.25 if state == State.ALERT else 0.0
+
+	if _vision_shader_mat != null:
+		_vision_shader_mat.set_shader_parameter("cone_color", cone_col)
+		_vision_shader_mat.set_shader_parameter("peak_alpha", peak_a)
+		_vision_shader_mat.set_shader_parameter("edge_boost", edge_boost)
+	elif _vision_fallback_mat != null:
+		_vision_fallback_mat.albedo_color = Color(cone_col.r, cone_col.g, cone_col.b, peak_a)
 
 	if state == State.ALERT:
 		_ring_mat.albedo_color = Color(1.0, 0.24, 0.20, 0.92)
@@ -831,19 +857,94 @@ func _draw_vision_cone() -> void:
 	var fwd: Vector3 = _get_facing_forward()
 	var base_ang: float = atan2(fwd.x, fwd.z)
 	var half_rad: float = deg_to_rad(sight_half_angle_deg)
-	var steps: int = 12
+	var steps: int = 26
+	var ray_origin: Vector3 = global_position + Vector3(0.0, 0.92, 0.0)
+	var ray_mask: int = 1 | (1 << 6)
+
+	var world: World3D = get_world_3d()
+	var space: PhysicsDirectSpaceState3D = world.direct_space_state if world != null else null
+
+	var smoke_centers: Array[Vector3] = []
+	var smoke_radii: Array[float] = []
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		for smoke: Node in tree.get_nodes_in_group("smoke_clouds"):
+			if smoke is SmokeCanister:
+				var sc: SmokeCanister = smoke as SmokeCanister
+				if sc.is_deployed and sc.cloud_radius > 0.0:
+					var spos: Vector3 = sc.global_position if sc.is_inside_tree() else sc.position
+					smoke_centers.append(spos + Vector3(0.0, 1.1, 0.0))
+					smoke_radii.append(sc.cloud_radius)
+			elif smoke is Node3D:
+				var s3d: Node3D = smoke as Node3D
+				var r_val: Variant = s3d.get("cloud_radius")
+				var r: float = float(r_val) if r_val != null else 3.4
+				if r > 0.0:
+					smoke_centers.append(s3d.global_position + Vector3(0.0, 1.1, 0.0))
+					smoke_radii.append(r)
+
+	var sample_angles: Array[float] = []
+	var sample_dists: Array[float] = []
+	var sample_afs: Array[float] = []
+	for i: int in (steps + 1):
+		var frac: float = float(i) / float(steps)
+		var af: float = lerpf(-1.0, 1.0, frac)
+		var a_i: float = base_ang + lerpf(-half_rad, half_rad, frac)
+		var dir: Vector3 = Vector3(sin(a_i), 0.0, cos(a_i))
+		var hit_dist: float = range_d
+		if space != null:
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				ray_origin,
+				ray_origin + dir * range_d,
+				ray_mask
+			)
+			var hit: Dictionary = space.intersect_ray(q)
+			if not hit.is_empty():
+				var hit_pos: Vector3 = hit["position"] as Vector3
+				hit_dist = maxf(0.25, ray_origin.distance_to(hit_pos) - 0.08)
+		for si: int in smoke_centers.size():
+			hit_dist = _clip_ray_against_smoke(ray_origin, dir, hit_dist, smoke_centers[si], smoke_radii[si])
+		sample_angles.append(a_i)
+		sample_dists.append(hit_dist)
+		sample_afs.append(af)
+
 	var apex: Vector3 = Vector3(0.0, 0.06, 0.0)
+	var denom_range: float = maxf(range_d, 0.1)
 
 	_vision_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _vision_mat)
 	for i: int in steps:
-		var a0: float = base_ang - half_rad + (2.0 * half_rad) * (float(i) / steps)
-		var a1: float = base_ang - half_rad + (2.0 * half_rad) * (float(i + 1) / steps)
-		var p0: Vector3 = apex + Vector3(sin(a0) * range_d, 0.0, cos(a0) * range_d)
-		var p1: Vector3 = apex + Vector3(sin(a1) * range_d, 0.0, cos(a1) * range_d)
+		var a0: float = sample_angles[i]
+		var a1: float = sample_angles[i + 1]
+		var d0: float = sample_dists[i]
+		var d1: float = sample_dists[i + 1]
+		var af0: float = sample_afs[i]
+		var af1: float = sample_afs[i + 1]
+		var p0: Vector3 = Vector3(sin(a0) * d0, 0.06, cos(a0) * d0)
+		var p1: Vector3 = Vector3(sin(a1) * d1, 0.06, cos(a1) * d1)
+		_vision_mesh.surface_set_uv(Vector2(0.0, (af0 + af1) * 0.5))
 		_vision_mesh.surface_add_vertex(apex)
+		_vision_mesh.surface_set_uv(Vector2(d0 / denom_range, af0))
 		_vision_mesh.surface_add_vertex(p0)
+		_vision_mesh.surface_set_uv(Vector2(d1 / denom_range, af1))
 		_vision_mesh.surface_add_vertex(p1)
 	_vision_mesh.surface_end()
+
+
+func _clip_ray_against_smoke(origin: Vector3, dir: Vector3, max_dist: float, center: Vector3, radius: float) -> float:
+	var oc: Vector3 = origin - center
+	var b: float = oc.dot(dir)
+	var c: float = oc.length_squared() - radius * radius
+	if c <= 0.0:
+		return minf(max_dist, 0.35)
+	if b >= 0.0:
+		return max_dist
+	var disc: float = b * b - c
+	if disc < 0.0:
+		return max_dist
+	var t_entry: float = -b - sqrt(disc)
+	if t_entry < 0.0:
+		return max_dist
+	return minf(max_dist, maxf(0.35, t_entry))
 
 
 func _is_other_floor() -> bool:

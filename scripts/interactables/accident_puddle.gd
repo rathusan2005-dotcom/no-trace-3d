@@ -3,15 +3,17 @@ extends Area3D
 
 ## Electrifiable wet puddle Area3D: tracks overlapping guards and triggers
 ## blue electric arcs -> x-ray skeleton flash -> blackened smoking ragdoll collapse
-## via either [E] junction switch OR shooting the overhead cable target (Layer 6: Hazard).
+## via either [E] junction switch OR shooting the edge coupler target (Layer 6: Hazard).
 
 @export var puddle_size: Vector3 = Vector3(3.8, 0.8, 2.6)
 @export var label_text: String = "[E] ZAP PUDDLE"
 
 var used: bool = false
 var _overlapping_guards: Array[Node3D] = []
-var _vfx: PuddleSparkVfx
 var _cable_target: StaticBody3D
+var _spark_light: OmniLight3D
+var _spark_cap_mat: StandardMaterial3D
+var _spark_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -51,22 +53,72 @@ func _ready() -> void:
 		mesh_inst.material_override = pmat
 	add_child(mesh_inst)
 
-	# Hanging overhead cable + shootable Priority-1 Hazard box (Layer 6)
-	var cable: MeshInstance3D = MeshInstance3D.new()
-	var cmesh: BoxMesh = BoxMesh.new()
-	cmesh.size = Vector3(0.08, 3.6, 0.08)
-	cable.mesh = cmesh
-	cable.position = Vector3(0.0, 2.2, 0.0)
-	var cmat: StandardMaterial3D = StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.95, 0.74, 0.22, 1.0)
-	cmat.emission_enabled = true
-	cmat.emission = Color(0.32, 0.88, 1.0, 1.0)
-	cmat.emission_energy_multiplier = 0.7
-	cable.material_override = cmat
-	add_child(cable)
+	# Grounded dark rubber lead-in conduit + sparking insulated coupler at puddle edge
+	var edge_x: float = puddle_size.x * 0.42
+	var rubber_mat: StandardMaterial3D = StandardMaterial3D.new()
+	rubber_mat.albedo_color = Color(0.09, 0.10, 0.12, 1.0)
+	rubber_mat.roughness = 0.88
+	rubber_mat.metallic = 0.08
 
+	var conduit: MeshInstance3D = MeshInstance3D.new()
+	conduit.name = "LeadInConduit"
+	var conduit_mesh: BoxMesh = BoxMesh.new()
+	conduit_mesh.size = Vector3(0.86, 0.055, 0.075)
+	conduit.mesh = conduit_mesh
+	conduit.position = Vector3(edge_x + 0.45, 0.032, 0.0)
+	conduit.material_override = rubber_mat
+	add_child(conduit)
+
+	var wet_lead: MeshInstance3D = MeshInstance3D.new()
+	wet_lead.name = "PuddleLead"
+	var wet_lead_mesh: BoxMesh = BoxMesh.new()
+	wet_lead_mesh.size = Vector3(0.32, 0.045, 0.06)
+	wet_lead.mesh = wet_lead_mesh
+	wet_lead.position = Vector3(edge_x - 0.18, 0.028, 0.0)
+	wet_lead.material_override = rubber_mat
+	add_child(wet_lead)
+
+	var coupler: MeshInstance3D = MeshInstance3D.new()
+	coupler.name = "InsulatedCoupler"
+	var coupler_mesh: BoxMesh = BoxMesh.new()
+	coupler_mesh.size = Vector3(0.24, 0.18, 0.20)
+	coupler.mesh = coupler_mesh
+	coupler.position = Vector3(edge_x, 0.14, 0.0)
+	var coupler_mat: StandardMaterial3D = StandardMaterial3D.new()
+	coupler_mat.albedo_color = Color(0.14, 0.16, 0.19, 1.0)
+	coupler_mat.roughness = 0.62
+	coupler_mat.metallic = 0.35
+	coupler.material_override = coupler_mat
+	add_child(coupler)
+
+	var spark_cap: MeshInstance3D = MeshInstance3D.new()
+	spark_cap.name = "SparkTerminal"
+	var cap_mesh: BoxMesh = BoxMesh.new()
+	cap_mesh.size = Vector3(0.10, 0.06, 0.10)
+	spark_cap.mesh = cap_mesh
+	spark_cap.position = Vector3(0.0, 0.10, 0.0)
+	_spark_cap_mat = StandardMaterial3D.new()
+	_spark_cap_mat.albedo_color = Color(0.42, 0.66, 0.85, 1.0)
+	_spark_cap_mat.roughness = 0.35
+	_spark_cap_mat.metallic = 0.6
+	_spark_cap_mat.emission_enabled = true
+	_spark_cap_mat.emission = Color(0.45, 0.78, 1.0, 1.0)
+	_spark_cap_mat.emission_energy_multiplier = 1.6
+	spark_cap.material_override = _spark_cap_mat
+	coupler.add_child(spark_cap)
+
+	_spark_light = OmniLight3D.new()
+	_spark_light.name = "CouplerSparkLight"
+	_spark_light.position = Vector3(0.0, 0.22, 0.0)
+	_spark_light.light_color = Color(0.48, 0.78, 1.0, 1.0)
+	_spark_light.light_energy = 0.85
+	_spark_light.omni_range = 2.6
+	coupler.add_child(_spark_light)
+
+	# Shootable Priority-1 Hazard target at sparking coupler (Layer 6)
 	_cable_target = StaticBody3D.new()
 	_cable_target.name = "ShootableCable"
+	_cable_target.position = Vector3(edge_x, 0.45, 0.0)
 	_cable_target.collision_layer = 1 << 5  # Layer 6: Hazard
 	_cable_target.collision_mask = 0
 	_cable_target.add_to_group("accident_hazards")
@@ -75,13 +127,26 @@ func _ready() -> void:
 	var tbox: BoxShape3D = BoxShape3D.new()
 	tbox.size = Vector3(0.55, 0.9, 0.55)
 	tcol.shape = tbox
-	tcol.position = Vector3(0.0, 2.0, 0.0)
 	_cable_target.add_child(tcol)
 	add_child(_cable_target)
 
-	_vfx = PuddleSparkVfx.new()
-	_vfx.label_text = label_text
-	add_child(_vfx)
+
+func _process(delta: float) -> void:
+	if _spark_light == null:
+		return
+	if used:
+		_spark_light.light_energy = 0.0
+		return
+	_spark_timer += delta
+	var wave_a: float = 0.5 + 0.5 * sin(_spark_timer * 11.3)
+	var wave_b: float = 0.5 + 0.5 * sin(_spark_timer * 27.7 + 1.4)
+	var flicker: float = clampf(wave_a * 0.6 + wave_b * 0.4, 0.0, 1.0)
+	_spark_light.light_energy = lerpf(0.4, 1.4, flicker)
+	var spark_col: Color = Color(0.38, 0.78, 1.0, 1.0).lerp(Color(1.0, 0.74, 0.34, 1.0), wave_b * 0.45)
+	_spark_light.light_color = spark_col
+	if _spark_cap_mat != null:
+		_spark_cap_mat.emission = spark_col
+		_spark_cap_mat.emission_energy_multiplier = lerpf(0.9, 2.2, flicker)
 
 
 func can_interact(_player: Node) -> bool:
@@ -100,8 +165,10 @@ func trigger_zap() -> String:
 	if used:
 		return "JUNCTION ALREADY BLOWN"
 	used = true
-	if _vfx != null:
-		_vfx.mark_used()
+	if _spark_light != null:
+		_spark_light.light_energy = 0.0
+	if _spark_cap_mat != null:
+		_spark_cap_mat.emission_energy_multiplier = 0.0
 	if _cable_target != null:
 		_cable_target.collision_layer = 0
 

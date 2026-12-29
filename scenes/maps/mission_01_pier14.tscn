@@ -16,12 +16,24 @@ ambient_light_source = 2
 ambient_light_color = Color(0.06, 0.1, 0.15, 1)
 ambient_light_energy = 0.65
 tonemap_mode = 4
+ssao_enabled = true
+ssao_radius = 1.1
+ssao_intensity = 1.65
+ssao_power = 1.8
 glow_enabled = true
-glow_intensity = 0.42
-glow_bloom = 0.15
-glow_hdr_threshold = 0.92
+glow_normalized = true
+glow_levels/1 = 0.45
+glow_levels/2 = 0.85
+glow_levels/3 = 1.0
+glow_levels/4 = 0.78
+glow_levels/5 = 0.4
+glow_intensity = 0.82
+glow_bloom = 0.4
+glow_blend_mode = 1
+glow_hdr_threshold = 0.84
+glow_hdr_scale = 1.55
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.017
+volumetric_fog_density = 0.015
 volumetric_fog_albedo = Color(0.28, 0.39, 0.48, 1)
 volumetric_fog_emission = Color(0.018, 0.028, 0.042, 1)
 
@@ -46,9 +58,15 @@ focus_ortho_size = 17.0
 
 [node name="MoonKeyLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.8364627, 0.43600872, -0.33200392, 0, 0.6058201, 0.7956016, 0.54802394, -0.66549104, 0.50674593, 0, 0, 0)
-light_color = Color(0.54, 0.72, 0.92, 1)
-light_energy = 0.62
+light_color = Color(0.518, 0.722, 0.855, 1)
+light_energy = 0.78
 shadow_enabled = true
+
+[node name="PrussianRimLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.7071068, 0.3535534, -0.6123724, 0, 0.8660254, 0.5, 0.7071068, 0.3535534, -0.6123724, 0, 0, 0)
+light_color = Color(0.31, 0.64, 0.85, 1)
+light_energy = 0.68
+shadow_enabled = false
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 script = ExtResource("3_nav")
