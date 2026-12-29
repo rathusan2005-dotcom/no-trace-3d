@@ -1,4 +1,4 @@
-# No Trace 2 — App Governance
+# No Trace: Second Blood — App Governance
 
 > Inherits root workspace constitution (`~/Documents/GitHub/.agents/AGENTS.md`). Sibling reference archive: `~/Documents/GitHub/no-trace` (`v3.0.0` Three.js web demo, frozen).
 
@@ -6,7 +6,7 @@
 A tactical 2.5D neo-noir diorama stealth game built around leaving zero evidence that an infiltration ever happened (`No Trace`). Inspired by *Hitman* pure-stealth sandboxes & accident kills, *Splinter Cell* light/shadow tension, *Signalis* × *Disco Elysium* diorama framing, and *Door Kickers 2* readability.
 
 ## Tech Stack & Architecture
-- **Engine:** `Godot 4.4` (`Forward Plus`, 3D, fixed angled orthographic camera, `NavigationAgent3D` / `NavigationRegion3D`, `WorldEnvironment` volumetric fog & glow).
+- **Engine:** `Godot 4.8` (`Forward Plus`, 3D, fixed angled orthographic camera, `NavigationAgent3D` / `NavigationRegion3D`, `WorldEnvironment` volumetric fog & glow).
 - **Language:** Strictly-typed **GDScript** (`var x: float = 0.0`, typed signals, `Resource` tuning configs). No C# / .NET toolchain overhead.
 - **Visual Bar:** Crisp stylized neo-noir 3D diorama matching `docs/references/mission4-diorama-4panel.jpg` — warm sodium-amber vs. cool cyan/slate split toning, volumetric `SpotLight3D` cones, roughness-masked puddle reflections, glowing interior banks, stenciled markings, and crisp dark ink-capped cutaway walls (no forced chunky pixelation).
 - **Version Source of Truth:** `GameState.APP_VERSION` in `scripts/autoload/game_state.gd`.

@@ -1,6 +1,6 @@
-# No Trace 2
+# No Trace: Second Blood
 
-2.5D tactical neo-noir diorama stealth game built in **Godot 4.4** (`Forward Plus`, fixed angled orthographic camera, strictly-typed GDScript).
+2.5D tactical neo-noir diorama stealth game built in **Godot 4.8** (`Forward Plus`, fixed angled orthographic camera, strictly-typed GDScript).
 
 Sibling archive: `../no-trace` (`v3.0.0` Three.js web demo, frozen).
 

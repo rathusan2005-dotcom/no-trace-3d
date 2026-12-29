@@ -3,8 +3,8 @@
 ## Tier 1 — Vertical Slice / Greybox Core *(Prove First)*
 - [x] Scaffold `no-trace-2` repo, carried-over audio/PBR textures, docs, and `project.godot`
 - [x] Core typed foundations (`TuningConfig`, `GameState`, `NoiseBus`, `AudioManager`, `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`)
-- [ ] Install Godot 4.4 locally and open/verify `greybox_vertical_slice.tscn` + add GUT headless tests
-- [ ] Source 6-clip Mixamo starter rig (`Idle`, `Walk`, `Crouch Walk`, `Aim/Shoot`, `Takedown`, `Collapse`) and wire `AnimationTree`
+- [x] Install Godot 4.8 locally and open/verify `greybox_vertical_slice.tscn` + add headless unit tests (`tests/run_unit_tests.gd`)
+- [x] Source Mixamo `Swat.fbx` + `Pistol_Handgun Locomotion Pack` + core clips (`12` clips loaded via `MixamoAnimator` w/ X/Z root-motion stripping)
 - [ ] Build `GreyboxVerticalSlice.tscn` (Rule of Three Routes, multi-elevation 1F/2F, 4-Rule Density Pass)
 - [ ] Implement cutaway wall/roof ink-cap shader + fixed angled ortho `Camera3D` + live cross-floor drop-line aiming & Focus `HEAD`/`KNEES` flick
 - [ ] Build `Player.tscn` (cover snap, one silent takedown, dual-caliber `9MM`/`.45`, Dynamic Extraction)

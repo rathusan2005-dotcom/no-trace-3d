@@ -1,4 +1,4 @@
-# No Trace 2
+# No Trace: Second Blood
 
 Tactical 2.5D neo-noir diorama stealth sequel built in **Godot 4** (3D, fixed angled orthographic camera, strictly-typed GDScript).
 
