@@ -124,12 +124,12 @@ func _ready() -> void:
 func _setup_flashlight() -> void:
 	_flashlight = SpotLight3D.new()
 	_flashlight.light_color = Color(0.92, 0.96, 1.0, 1.0)
-	_flashlight.light_energy = 7.5
-	_flashlight.light_volumetric_fog_energy = 2.4
-	_flashlight.spot_range = 12.0
-	_flashlight.spot_angle = 26.0
+	_flashlight.light_energy = 8.5
+	_flashlight.light_volumetric_fog_energy = 2.8
+	_flashlight.spot_range = 11.5
+	_flashlight.spot_angle = 28.0
 	_flashlight.shadow_enabled = false
-	_flashlight.visible = false
+	_flashlight.visible = true
 	_flashlight.position = Vector3(0.0, 1.32, 0.45)
 	_flashlight.rotation = Vector3(-0.08, PI, 0.0)
 	if _model_root != null:
@@ -147,12 +147,28 @@ func _setup_vision_cone() -> void:
 	_vision_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_vision_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_vision_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_vision_mat.albedo_color = Color(0.28, 0.78, 0.96, 0.14)
+	_vision_mat.render_priority = 2
+	_vision_mat.albedo_color = Color(0.28, 0.82, 0.98, 0.24)
 	_ring_mat = StandardMaterial3D.new()
 	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ring_mat.albedo_color = Color(0.35, 0.85, 1.0, 0.48)
+	_ring_mat.render_priority = 3
+	_ring_mat.albedo_color = Color(0.32, 0.88, 1.0, 0.82)
 	add_child(_vision_inst)
+
+	# Crisp TorusMesh floor anchor ring under guard's feet (matches Ghost's NT1 readability)
+	var foot_ring: MeshInstance3D = MeshInstance3D.new()
+	foot_ring.name = "GuardFootRing"
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.42
+	torus.outer_radius = 0.50
+	torus.rings = 18
+	torus.ring_segments = 6
+	foot_ring.mesh = torus
+	foot_ring.position = Vector3(0.0, 0.055, 0.0)
+	foot_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foot_ring.material_override = _ring_mat
+	add_child(foot_ring)
 
 
 func _setup_warning_laser() -> void:
@@ -313,7 +329,7 @@ func _tick_investigate(delta: float) -> void:
 	if _investigate_timer >= 4.5:
 		_investigate_timer = 0.0
 		_in_dark_room = false
-		_flashlight.visible = false
+		_flashlight.light_energy = 8.5
 		state = State.PATROL
 		_start_patrol_waypoint()
 
@@ -559,6 +575,7 @@ func on_room_lights_cut(room_center: Vector3, room_radius: float, switch_pos: Ve
 	if global_position.distance_to(room_center) <= room_radius:
 		_in_dark_room = true
 		_flashlight.visible = true
+		_flashlight.light_energy = 12.0
 		_investigate_target = switch_pos
 		_nav_agent.target_position = switch_pos
 		_investigate_timer = 0.0
@@ -725,12 +742,21 @@ func _draw_vision_cone() -> void:
 	var range_d: float = 6.8 if _in_dark_room else sight_range
 	var other_floor: bool = _is_other_floor()
 	var alpha_mult: float = 0.35 if other_floor else 1.0
-	var col: Color = Color(0.26, 0.82, 0.98, 0.22 * alpha_mult)
+	var col: Color = Color(0.26, 0.82, 0.98, 0.24 * alpha_mult)
 	if state == State.ALERT:
-		col = Color(1.0, 0.22, 0.18, 0.30 * alpha_mult)
+		col = Color(1.0, 0.22, 0.18, 0.34 * alpha_mult)
 	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
-		col = Color(1.0, 0.74, 0.22, 0.26 * alpha_mult)
+		col = Color(1.0, 0.74, 0.22, 0.30 * alpha_mult)
 	_vision_mat.albedo_color = col
+
+	if state == State.ALERT:
+		_ring_mat.albedo_color = Color(1.0, 0.24, 0.20, 0.92)
+	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
+		_ring_mat.albedo_color = Color(1.0, 0.76, 0.24, 0.88)
+	elif is_enforcer:
+		_ring_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.85)
+	else:
+		_ring_mat.albedo_color = Color(0.28, 0.86, 1.0, 0.72 * alpha_mult)
 
 	var fwd: Vector3 = _get_facing_forward()
 	var base_ang: float = atan2(fwd.x, fwd.z)
@@ -748,19 +774,6 @@ func _draw_vision_cone() -> void:
 		_vision_mesh.surface_add_vertex(p0)
 		_vision_mesh.surface_add_vertex(p1)
 	_vision_mesh.surface_end()
-
-	# Crisp floor anchor ring under same-floor guards for instant spatial clarity
-	if not other_floor:
-		_ring_mat.albedo_color = Color(0.92, 0.28, 0.24, 0.65) if state == State.ALERT else Color(0.35, 0.85, 1.0, 0.45)
-		_vision_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _ring_mat)
-		var r: float = 0.56
-		var segs: int = 16
-		for s: int in segs:
-			var r0: float = TAU * float(s) / segs
-			var r1: float = TAU * float(s + 1) / segs
-			_vision_mesh.surface_add_vertex(apex + Vector3(cos(r0) * r, 0.02, sin(r0) * r))
-			_vision_mesh.surface_add_vertex(apex + Vector3(cos(r1) * r, 0.02, sin(r1) * r))
-		_vision_mesh.surface_end()
 
 
 func _is_other_floor() -> bool:
@@ -806,20 +819,19 @@ func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
 
 func _apply_guard_tint() -> void:
 	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.18, 0.14, 0.16, 1.0) if is_enforcer else Color(0.13, 0.16, 0.23, 1.0)
-	body_mat.roughness = 0.66
-	body_mat.metallic = 0.2
+	body_mat.albedo_color = Color(0.28, 0.22, 0.24, 1.0) if is_enforcer else Color(0.22, 0.27, 0.36, 1.0)
+	body_mat.roughness = 0.58
+	body_mat.metallic = 0.22
 	body_mat.rim_enabled = true
-	body_mat.rim = 0.55
+	body_mat.rim = 0.85
+	body_mat.rim_tint = 0.35
 	body_mat.emission_enabled = true
-	body_mat.emission = Color(0.28, 0.05, 0.05, 1.0)
-	body_mat.emission_energy_multiplier = 0.35
+	body_mat.emission = Color(0.24, 0.10, 0.10, 1.0) if is_enforcer else Color(0.14, 0.18, 0.26, 1.0)
+	body_mat.emission_energy_multiplier = 0.45
 
 	var visor_mat: StandardMaterial3D = StandardMaterial3D.new()
-	visor_mat.albedo_color = Color(1.0, 0.92, 0.88, 1.0) if is_enforcer else Color(0.88, 0.16, 0.16, 1.0)
-	visor_mat.emission_enabled = true
-	visor_mat.emission = Color(1.0, 0.95, 0.88, 1.0) if is_enforcer else Color(1.0, 0.22, 0.18, 1.0)
-	visor_mat.emission_energy_multiplier = 1.65
+	visor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	visor_mat.albedo_color = Color(2.4, 2.3, 2.2, 1.0) if is_enforcer else Color(2.8, 0.42, 0.36, 1.0)
 
 	for m: MeshInstance3D in _mesh_instances:
 		if m.name == "Soldier_body":

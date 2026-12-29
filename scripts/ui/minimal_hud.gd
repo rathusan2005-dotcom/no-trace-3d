@@ -28,6 +28,7 @@ var _end_details: Label
 
 
 func _ready() -> void:
+	layer = 2  # Always crisp native 1080p strictly above NoirGradeLayer (layer = 0)
 	_mono_font = SystemFont.new()
 	_mono_font.font_names = PackedStringArray(["JetBrains Mono", "SF Mono", "Menlo", "Monaco", "monospace"])
 	_build_ui()

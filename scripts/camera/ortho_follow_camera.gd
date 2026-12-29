@@ -6,8 +6,8 @@ extends Camera3D
 
 @export var target_path: NodePath
 @export var base_offset: Vector3 = Vector3(18.0, 25.0, 18.0)
-@export var base_ortho_size: float = 19.5
-@export var focus_ortho_size: float = 23.0
+@export var base_ortho_size: float = 14.5
+@export var focus_ortho_size: float = 17.0
 @export var follow_smooth: float = 7.5
 @export var aim_look_ahead_max: float = 1.8
 

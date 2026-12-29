@@ -160,7 +160,8 @@ func _add_streetlamps_and_cones() -> void:
 			var cmat: ShaderMaterial = ShaderMaterial.new()
 			cmat.shader = cone_shader
 			cmat.set_shader_parameter("cone_color", col)
-			cmat.set_shader_parameter("intensity", 0.56)
+			cmat.set_shader_parameter("intensity", 0.22)
+			cmat.render_priority = 4
 			var ci: MeshInstance3D = MeshInstance3D.new()
 			ci.mesh = cone_mesh
 			ci.material_override = cmat

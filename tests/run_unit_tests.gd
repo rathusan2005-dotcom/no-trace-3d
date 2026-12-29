@@ -166,6 +166,8 @@ func _test_clusters_and_shaders() -> void:
 		"res://assets/shaders/wet_puddle.gdshader",
 		"res://assets/shaders/volumetric_cone.gdshader",
 		"res://assets/shaders/noir_post_fx.gdshader",
+		"res://assets/shaders/noir_outlines.gdshader",
+		"res://assets/shaders/noir_grade_2d.gdshader",
 		"res://assets/shaders/chain_link.gdshader",
 	]:
 		var sh: Shader = load(sp) as Shader
