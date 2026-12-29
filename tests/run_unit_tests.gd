@@ -10,6 +10,8 @@ func _init() -> void:
 	_test_aim_solver_focus_flick()
 	_test_focus_controller()
 	_test_impact_feel()
+	_test_disguise_rules()
+	_test_extraction_rules()
 	_test_mixamo_animator_and_scene()
 
 	print("\nResults: %d passed, %d failed" % [_passed, _failed])
@@ -115,6 +117,37 @@ func _test_impact_feel() -> void:
 	imp.trigger_gun_kill(true)
 	var s3: Dictionary = imp.update(0.09)
 	_assert(bool(s3["hitstop_active"]), ".45 hitstop still active at 90ms")
+
+
+func _test_disguise_rules() -> void:
+	print("\n[DisguiseRules]")
+	var blend: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, true, false, false, false, false)
+	_assert(bool(blend["blends_in"]), "matching holstered standing disguise blends past normal guard")
+
+	var drawn: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, false, false, false, false, false)
+	_assert(not bool(drawn["blends_in"]), "drawn weapon breaks disguise blend")
+
+	var crouch: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, true, true, false, false, false)
+	_assert(not bool(crouch["blends_in"]), "crouching breaks disguise blend")
+
+	var sprint: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, true, false, true, false, false)
+	_assert(not bool(sprint["blends_in"]), "sprinting breaks disguise blend")
+
+	var drag: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, true, false, false, true, false)
+	_assert(not bool(drag["blends_in"]), "dragging body breaks disguise blend")
+
+	var restricted: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", true, true, false, false, false, false)
+	_assert(not bool(restricted["blends_in"]), "restricted zone breaks disguise blend")
+
+	var enforcer: Dictionary = DisguiseRules.evaluate_visibility("technician", "technician", false, true, false, false, false, true)
+	_assert(not bool(enforcer["blends_in"]), "Enforcer always sees through matching disguise")
+
+
+func _test_extraction_rules() -> void:
+	print("\n[ExtractionRules]")
+	_assert(not ExtractionRules.can_extract(false, false), "locked before objective complete")
+	_assert(not ExtractionRules.can_extract(true, true), "blocked while any guard is alert")
+	_assert(ExtractionRules.can_extract(true, false), "open immediately when objective complete and no alert")
 
 
 func _test_mixamo_animator_and_scene() -> void:

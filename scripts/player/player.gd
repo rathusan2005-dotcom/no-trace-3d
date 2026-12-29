@@ -3,41 +3,51 @@ extends CharacterBody3D
 
 ## Playable Tier 1 Ghost controller wired to Swat.fbx + MixamoAnimator,
 ## semantic InputMap actions, cross-floor AimSolver, Focus HEAD/KNEES flick,
-## dual-caliber 9MM / .45, ImpactFeel hit-stop, and Electrocuted Puddle test trigger.
+## dual-caliber 9MM / .45, ImpactFeel hit-stop, Fragile HP (3), Disguise tint swap,
+## Pocket Lures ([Q]), Shock Tripwire ([4]), Body Drag/Hide ([E]), Personal Flashlight ([L]),
+## and smart Context Interact prompts.
 
 signal hud_updated(state: Dictionary)
 
 @export var camera_path: NodePath
 @export var aim_visuals_path: NodePath
-@export var puddle_target_path: NodePath
-@export var puddle_vfx_path: NodePath
-@export var puddle_position: Vector3 = Vector3(-1.8, 0.02, 4.0)
 
 var aim_solver: AimSolver = AimSolver.new()
 var focus_ctrl: FocusController
 var impact_feel: ImpactFeel
 
+var max_hp: int = 3
+var hp: int = 3
+var is_downed: bool = false
 var is_crouching: bool = false
 var is_heavy_equipped: bool = false
 var is_holstered: bool = false
+var active_disguise: String = ""
 var ammo_9mm: int = 6
 var ammo_45: int = 3
+var lures_left: int = 2
+var tripwires_left: int = 1
+var trap_mode: bool = false
+var flashlight_on: bool = false
 
 var _model_root: Node3D
 var _animator: MixamoAnimator
 var _camera: OrthoFollowCamera
 var _aim_visuals: AimVisuals
 var _muzzle_light: OmniLight3D
+var _flashlight: SpotLight3D
 var _muzzle_timer: float = 0.0
 var _takedown_lock_timer: float = 0.0
 var _focus_active: bool = false
 var _last_aim_result: Dictionary = {}
 var _status_toast: String = ""
 var _toast_timer: float = 0.0
+var _dragged_guard: GuardController = null
 var _gravity: float = 18.0
 
 
 func _ready() -> void:
+	add_to_group("player")
 	collision_layer = 1 << 1        # Layer 2: Player
 	collision_mask = 1 | (1 << 6)   # Layer 1: World | Layer 7: Cover
 
@@ -55,12 +65,23 @@ func _ready() -> void:
 
 	_model_root = get_node_or_null("SwatModel") as Node3D
 	if _model_root != null:
-		_apply_ghost_tint(_model_root)
+		_apply_outfit_tint()
 		_animator = MixamoAnimator.new()
 		_animator.name = "MixamoAnimator"
 		add_child(_animator)
 		if _animator.setup(_model_root):
 			_animator.play_state("idle_pistol", 0.05)
+
+		_flashlight = SpotLight3D.new()
+		_flashlight.light_color = Color(0.92, 0.96, 1.0, 1.0)
+		_flashlight.light_energy = 7.0
+		_flashlight.light_volumetric_fog_energy = 2.0
+		_flashlight.spot_range = 14.0
+		_flashlight.spot_angle = 28.0
+		_flashlight.position = Vector3(0.0, 1.32, 0.45)
+		_flashlight.rotation = Vector3(-0.08, PI, 0.0)
+		_flashlight.visible = false
+		_model_root.add_child(_flashlight)
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.position = Vector3(0.0, 1.32, 0.58)
@@ -82,18 +103,53 @@ func _unhandled_input(event: InputEvent) -> void:
 		Engine.time_scale = 1.0
 		GameState.reset_infiltration()
 		get_tree().reload_current_scene()
-	elif event.is_action_pressed("crouch"):
+		return
+
+	if is_downed or GameState.infiltration_complete:
+		return
+
+	if event.is_action_pressed("crouch"):
 		is_crouching = not is_crouching
 	elif event.is_action_pressed("equip_primary"):
-		is_heavy_equipped = false
-		is_holstered = false
-		_show_toast("9MM SILENCED")
+		trap_mode = false
+		if not is_heavy_equipped and not is_holstered:
+			is_holstered = true
+			_show_toast("HOLSTERED")
+		else:
+			is_heavy_equipped = false
+			is_holstered = false
+			_show_toast("9MM SILENCED")
 	elif event.is_action_pressed("equip_heavy"):
-		is_heavy_equipped = true
-		is_holstered = false
-		_show_toast(".45 HEAVY")
+		trap_mode = false
+		if is_heavy_equipped and not is_holstered:
+			is_holstered = true
+			_show_toast("HOLSTERED")
+		else:
+			is_heavy_equipped = true
+			is_holstered = false
+			_show_toast(".45 HEAVY")
+	elif event.is_action_pressed("equip_trap"):
+		if tripwires_left <= 0:
+			_show_toast("NO TRIPWIRES LEFT")
+		elif trap_mode:
+			_place_tripwire()
+		else:
+			trap_mode = true
+			_show_toast("TRIPWIRE READY — LMB OR [4] TO PLACE")
+	elif event.is_action_pressed("toggle_flashlight"):
+		flashlight_on = not flashlight_on
+		if _flashlight != null:
+			_flashlight.visible = flashlight_on
+		_show_toast("FLASHLIGHT ON" if flashlight_on else "FLASHLIGHT OFF")
+	elif event.is_action_pressed("throw_lure"):
+		_throw_lure()
+	elif event.is_action_pressed("disguise_swap"):
+		_try_disguise_swap()
 	elif event.is_action_pressed("fire"):
-		_try_fire()
+		if trap_mode:
+			_place_tripwire()
+		else:
+			_try_fire()
 	elif event.is_action_pressed("takedown"):
 		_try_takedown()
 	elif event.is_action_pressed("interact"):
@@ -103,11 +159,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var unscaled_dt: float = delta / maxf(Engine.time_scale, 0.04)
 
+	if not is_downed and not GameState.infiltration_complete:
+		GameState.elapsed_sec += unscaled_dt
+
 	var impact_state: Dictionary = impact_feel.update(unscaled_dt)
 	var sim_scale: float = float(impact_state["sim_scale"])
 
-	var want_focus: bool = Input.is_action_pressed("focus")
-	var focus_state: Dictionary = focus_ctrl.update(want_focus, false, unscaled_dt)
+	var want_focus: bool = Input.is_action_pressed("focus") and not is_downed and not GameState.infiltration_complete
+	var focus_state: Dictionary = focus_ctrl.update(want_focus, _any_guard_alert(), unscaled_dt)
 	_focus_active = bool(focus_state["active"])
 	if not _focus_active:
 		aim_solver.clear_focus()
@@ -131,14 +190,44 @@ func _physics_process(delta: float) -> void:
 	if _takedown_lock_timer > 0.0:
 		_takedown_lock_timer -= unscaled_dt
 
-	_update_movement(unscaled_dt)
-	_update_aim_and_rotation(unscaled_dt)
-	_update_animation()
+	if not is_downed and not GameState.infiltration_complete:
+		_update_movement(unscaled_dt)
+		_update_dragged_body()
+		_update_aim_and_rotation(unscaled_dt)
+		_update_animation()
+
 	_push_hud()
 
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+
+
+func take_damage(amount: int) -> void:
+	if is_downed or GameState.infiltration_complete:
+		return
+	hp = maxi(0, hp - amount)
+	if _camera != null:
+		_camera.add_trauma(0.55)
+	_show_toast("HIT! (%d/%d HP)" % [hp, max_hp])
+	if hp <= 0:
+		is_downed = true
+		_dragged_guard = null
+		if _animator != null:
+			_animator.play_state("dying", 0.08, 1.1, true)
+		_show_toast("DOWNED — PRESS [R] TO RESTART")
+
+
+func is_dragging_body() -> bool:
+	return _dragged_guard != null and is_instance_valid(_dragged_guard)
+
+
+func hide_dragged_body() -> bool:
+	if not is_dragging_body():
+		return false
+	_dragged_guard.mark_hidden()
+	_dragged_guard = null
+	return true
 
 
 func _update_movement(dt: float) -> void:
@@ -156,8 +245,8 @@ func _update_movement(dt: float) -> void:
 		move_dir = (right * input_vec.x - forward * input_vec.y).normalized()
 
 	var cfg: TuningConfig = GameState.tuning
-	var sprinting: bool = Input.is_action_pressed("sprint") and not is_crouching and move_dir.length_squared() > 0.01
-	var speed: float = cfg.player_crouch_speed if is_crouching else (cfg.player_sprint_speed if sprinting else cfg.player_walk_speed)
+	var sprinting: bool = Input.is_action_pressed("sprint") and not is_crouching and not is_dragging_body() and move_dir.length_squared() > 0.01
+	var speed: float = cfg.player_crouch_speed if (is_crouching or is_dragging_body()) else (cfg.player_sprint_speed if sprinting else cfg.player_walk_speed)
 	if _takedown_lock_timer > 0.0:
 		speed *= 0.2
 
@@ -169,6 +258,16 @@ func _update_movement(dt: float) -> void:
 		velocity.y = 0.0
 
 	move_and_slide()
+
+	if move_dir.length_squared() > 0.05 and sprinting:
+		NoiseBus.emit_noise(global_position, 6.2, 0, self, false)
+
+
+func _update_dragged_body() -> void:
+	if not is_dragging_body():
+		return
+	var anchor: Vector3 = global_position - _get_facing_forward() * 0.9
+	_dragged_guard.set_dragged(true, anchor)
 
 
 func _update_aim_and_rotation(dt: float) -> void:
@@ -189,10 +288,9 @@ func _update_aim_and_rotation(dt: float) -> void:
 	var zone: AimSolver.FocusZone = res["zone"]
 	var target_floor_y: float = global_position.y
 
-	if target is TestDummy:
-		var dummy: TestDummy = target as TestDummy
-		aim_point = dummy.get_zone_world_point(zone)
-		target_floor_y = dummy.global_position.y
+	if target != null and target.has_method("get_zone_world_point"):
+		aim_point = target.get_zone_world_point(zone)
+		target_floor_y = (target as Node3D).global_position.y
 	elif target is Node3D:
 		target_floor_y = (target as Node3D).global_position.y
 
@@ -200,7 +298,6 @@ func _update_aim_and_rotation(dt: float) -> void:
 	_last_aim_result = res
 	_camera.set_aim_world_point(aim_point)
 
-	# Smoothly rotate Swat rig (+Z forward) toward the aim point.
 	if _model_root != null:
 		var to_aim: Vector3 = aim_point - global_position
 		to_aim.y = 0.0
@@ -209,13 +306,10 @@ func _update_aim_and_rotation(dt: float) -> void:
 			_model_root.rotation.y = lerp_angle(_model_root.rotation.y, desired_yaw, 1.0 - exp(-18.0 * dt))
 
 	if _aim_visuals != null:
-		if is_holstered:
+		if is_holstered or trap_mode:
 			_aim_visuals.hide_laser()
 		else:
-			var muzzle_world: Vector3 = global_position + Vector3(0.0, 1.02 if is_crouching else 1.32, 0.0)
-			if _model_root != null:
-				var fwd: Vector3 = Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
-				muzzle_world += fwd * 0.48
+			var muzzle_world: Vector3 = global_position + Vector3(0.0, 1.02 if is_crouching else 1.32, 0.0) + _get_facing_forward() * 0.48
 			_aim_visuals.update_visuals(
 				muzzle_world,
 				aim_point,
@@ -233,7 +327,7 @@ func _update_animation() -> void:
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	var moving: bool = horiz_speed > 0.25
 
-	if is_crouching:
+	if is_crouching or is_dragging_body():
 		_animator.play_state("crouch_walk" if moving else "crouch_idle", 0.14)
 		return
 
@@ -241,24 +335,19 @@ func _update_animation() -> void:
 		_animator.play_state("idle_holstered" if is_holstered else "idle_pistol", 0.14)
 		return
 
-	var sprinting: bool = Input.is_action_pressed("sprint")
-	if sprinting:
+	if Input.is_action_pressed("sprint"):
 		_animator.play_state("run_pistol", 0.10, 1.15)
 		return
 
-	# Pick forward / backward / strafe clip relative to facing direction.
-	if _model_root != null:
-		var fwd: Vector3 = Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
-		var right: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
-		var vel_dir: Vector3 = Vector3(velocity.x, 0.0, velocity.z).normalized()
-		var f_dot: float = vel_dir.dot(fwd)
-		var r_dot: float = absf(vel_dir.dot(right))
-		if r_dot > 0.72:
-			_animator.play_state("strafe_pistol", 0.12)
-		elif f_dot < -0.35:
-			_animator.play_state("walk_back_pistol", 0.12)
-		else:
-			_animator.play_state("walk_pistol", 0.12)
+	var fwd: Vector3 = _get_facing_forward()
+	var right: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
+	var vel_dir: Vector3 = Vector3(velocity.x, 0.0, velocity.z).normalized()
+	var f_dot: float = vel_dir.dot(fwd)
+	var r_dot: float = absf(vel_dir.dot(right))
+	if r_dot > 0.72:
+		_animator.play_state("strafe_pistol", 0.12)
+	elif f_dot < -0.35:
+		_animator.play_state("walk_back_pistol", 0.12)
 	else:
 		_animator.play_state("walk_pistol", 0.12)
 
@@ -301,26 +390,29 @@ func _try_fire() -> void:
 	var shot_dir: Vector3 = (aim_point - muzzle_world).normalized()
 	if shot_dir.length_squared() < 0.001:
 		shot_dir = Vector3.FORWARD
-	if target is TestDummy:
-		var dummy: TestDummy = target as TestDummy
-		var outcome: String = dummy.apply_shot(zone, is_heavy_equipped, shot_dir)
+
+	if target != null and target is Node and (target as Node).is_in_group("accident_hazards"):
+		var puddle: AccidentPuddle = (target as Node).get_meta("puddle_owner") as AccidentPuddle
+		if puddle != null:
+			_show_toast(puddle.trigger_zap())
+			return
+
+	if target != null and target.has_method("apply_shot"):
+		var outcome: String = str(target.apply_shot(zone, is_heavy_equipped, shot_dir))
 		if outcome == "KILL":
 			impact_feel.trigger_gun_kill(is_heavy_equipped)
-			_show_toast("HEADSHOT" if zone == AimSolver.FocusZone.HEAD else ("45 KILL" if is_heavy_equipped else "SILENCED KILL"))
+			_show_toast("HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy_equipped else "SILENCED KILL"))
 		elif outcome == "WOUNDED":
 			_show_toast("KNEE SHOT — WOUNDED")
 
 
 func _try_takedown() -> void:
-	var best_dummy: TestDummy = _find_nearest_dummy(2.6)
-	if best_dummy == null:
-		_show_toast("NO TARGET IN RANGE")
+	var best: Node3D = _find_nearest_standing_guard(2.5)
+	if best == null:
+		_show_toast("NO TARGET IN TAKEDOWN RANGE")
 		return
-	var fwd: Vector3 = Vector3.FORWARD
-	if _model_root != null:
-		fwd = Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
-	if best_dummy.apply_takedown(fwd):
-		_takedown_lock_timer = 0.9
+	if best.has_method("apply_takedown") and bool(best.apply_takedown(_get_facing_forward())):
+		_takedown_lock_timer = 0.85
 		if _animator != null:
 			_animator.play_state("takedown", 0.06, 2.2, true)
 		AudioManager.play_sfx("res://assets/audio/takedown.mp3")
@@ -331,95 +423,231 @@ func _try_takedown() -> void:
 
 
 func _try_interact() -> void:
-	var puddle_dummy: TestDummy = get_node_or_null(puddle_target_path) as TestDummy
-	if puddle_dummy != null and puddle_dummy.state == TestDummy.State.STANDING:
-		var dist: float = global_position.distance_to(puddle_position)
-		if dist < 9.5:
-			if puddle_dummy.trigger_electrocution():
-				var puddle_vfx: PuddleSparkVfx = get_node_or_null(puddle_vfx_path) as PuddleSparkVfx
-				if puddle_vfx != null:
-					puddle_vfx.mark_used()
-				_show_toast("⚡ PUDDLE ELECTROCUTED (ACCIDENT)")
-				if _camera != null:
-					_camera.add_trauma(0.32)
-				return
+	var interactable: Node3D = _find_nearest_interactable(2.8)
+	if interactable != null:
+		var msg: String = str(interactable.interact(self))
+		if not msg.is_empty():
+			_show_toast(msg)
+		return
+
+	if is_dragging_body():
+		_dragged_guard.set_dragged(false, _dragged_guard.global_position)
+		_dragged_guard = null
+		_show_toast("BODY DROPPED")
+		return
+
+	var downed: GuardController = _find_nearest_downed_guard(2.4)
+	if downed != null:
+		_dragged_guard = downed
+		_show_toast("DRAGGING BODY — [E] DROP OR HIDE")
+		return
+
 	is_holstered = not is_holstered
 	_show_toast("HOLSTERED" if is_holstered else "WEAPON DRAWN")
 
 
-func _find_nearest_dummy(max_dist: float) -> TestDummy:
-	var best: TestDummy = null
-	var best_d: float = max_dist
-	for node: Node in get_tree().get_nodes_in_group("guards"):
-		if node is TestDummy:
-			var d: TestDummy = node as TestDummy
-			if d.state == TestDummy.State.DOWNED or d.state == TestDummy.State.ELECTROCUTING:
+func _try_disguise_swap() -> void:
+	var best_pickup: DisguisePickup = null
+	var best_d: float = 2.6
+	for n: Node in get_tree().get_nodes_in_group("disguise_pickups"):
+		if n is DisguisePickup:
+			var p: DisguisePickup = n as DisguisePickup
+			if not p.can_take():
 				continue
-			var dist: float = global_position.distance_to(d.global_position)
-			if dist < best_d:
-				best_d = dist
-				best = d
+			var d: float = global_position.distance_to(p.global_position)
+			if d < best_d:
+				best_d = d
+				best_pickup = p
+	if best_pickup == null:
+		_show_toast("NO DISGUISE NEARBY")
+		return
+	var got: String = best_pickup.take()
+	if not got.is_empty():
+		active_disguise = got
+		is_holstered = true
+		_apply_outfit_tint()
+		_show_toast("DISGUISE: %s (HOLSTERED)" % got.to_upper())
+
+
+func _throw_lure() -> void:
+	if lures_left <= 0:
+		_show_toast("NO LURES LEFT")
+		return
+	lures_left -= 1
+	var target_pos: Vector3 = _last_aim_result.get("point", global_position + _get_facing_forward() * 6.0)
+	var lure: LureProjectile = LureProjectile.new()
+	get_tree().current_scene.add_child(lure)
+	lure.launch(global_position + Vector3(0.0, 1.25, 0.0), Vector3(target_pos.x, global_position.y + 0.05, target_pos.z))
+	_show_toast("LURE THROWN (%d LEFT)" % lures_left)
+
+
+func _place_tripwire() -> void:
+	if tripwires_left <= 0:
+		trap_mode = false
+		return
+	tripwires_left -= 1
+	trap_mode = false
+	var wire: ShockTripwire = ShockTripwire.new()
+	get_tree().current_scene.add_child(wire)
+	var fwd: Vector3 = _get_facing_forward()
+	wire.global_position = global_position + fwd * 0.9
+	wire.rotation.y = atan2(fwd.x, fwd.z)
+	AudioManager.play_sfx("res://assets/audio/radio_click.mp3", 0.05, 0.0)
+	_show_toast("SHOCK TRIPWIRE ARMED")
+
+
+func _get_context_prompt() -> String:
+	var best_i: Node3D = _find_nearest_interactable(2.8)
+	if best_i != null:
+		return str(best_i.get_prompt_text(self))
+
+	for n: Node in get_tree().get_nodes_in_group("disguise_pickups"):
+		if n is DisguisePickup and (n as DisguisePickup).can_take():
+			if global_position.distance_to((n as Node3D).global_position) < 2.6:
+				return "[T] TAKE %s" % (n as DisguisePickup).disguise_label
+
+	if _find_nearest_standing_guard(2.5) != null:
+		return "[F] SILENT TAKEDOWN"
+
+	if is_dragging_body():
+		return "[E] DROP BODY (OR HIDE IN DUMPSTER/LOCKER)"
+
+	if _find_nearest_downed_guard(2.4) != null:
+		return "[E] DRAG BODY"
+
+	return ""
+
+
+func _find_nearest_interactable(max_dist: float) -> Node3D:
+	var best: Node3D = null
+	var best_d: float = max_dist
+	for n: Node in get_tree().get_nodes_in_group("interactables"):
+		if n is Node3D and n.has_method("can_interact") and bool(n.can_interact(self)):
+			var d: float = global_position.distance_to((n as Node3D).global_position)
+			if d < best_d:
+				best_d = d
+				best = n as Node3D
 	return best
+
+
+func _find_nearest_standing_guard(max_dist: float) -> Node3D:
+	var best: Node3D = null
+	var best_d: float = max_dist
+	for n: Node in get_tree().get_nodes_in_group("guards"):
+		if not (n is Node3D):
+			continue
+		if n is GuardController:
+			var g: GuardController = n as GuardController
+			if g.state in [GuardController.State.DOWNED, GuardController.State.HIDDEN, GuardController.State.ELECTROCUTING]:
+				continue
+		elif n is TestDummy:
+			var td: TestDummy = n as TestDummy
+			if td.state in [TestDummy.State.DOWNED, TestDummy.State.ELECTROCUTING]:
+				continue
+		var d: float = global_position.distance_to((n as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = n as Node3D
+	return best
+
+
+func _find_nearest_downed_guard(max_dist: float) -> GuardController:
+	var best: GuardController = null
+	var best_d: float = max_dist
+	for n: Node in get_tree().get_nodes_in_group("guards"):
+		if n is GuardController:
+			var g: GuardController = n as GuardController
+			if g.state == GuardController.State.DOWNED and not g.is_being_dragged:
+				var d: float = global_position.distance_to(g.get_hips_world_position())
+				if d < best_d:
+					best_d = d
+					best = g
+	return best
+
+
+func _any_guard_alert() -> bool:
+	for n: Node in get_tree().get_nodes_in_group("guards"):
+		if n.has_method("is_actively_alert") and bool(n.is_actively_alert()):
+			return true
+	return false
+
+
+func _get_facing_forward() -> Vector3:
+	if _model_root == null:
+		return Vector3.FORWARD
+	return Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
 
 
 func _show_toast(msg: String) -> void:
 	_status_toast = msg
-	_toast_timer = 1.6
+	_toast_timer = 1.9
 
 
 func _push_hud() -> void:
 	var target: Object = _last_aim_result.get("target")
 	var lock_text: String = ""
-	if target is TestDummy:
-		var dummy: TestDummy = target as TestDummy
+	if target is GuardController or target is TestDummy:
+		var floor_lbl: String = str(target.floor_label)
 		var zone: AimSolver.FocusZone = _last_aim_result.get("zone", AimSolver.FocusZone.CENTER)
-		var zone_name: String = "CENTER"
-		if zone == AimSolver.FocusZone.HEAD:
-			zone_name = "HEAD"
-		elif zone == AimSolver.FocusZone.KNEES:
-			zone_name = "KNEES"
-		lock_text = "LOCK: %s · %s" % [dummy.floor_label, zone_name]
+		var zname: String = "HEAD" if zone == AimSolver.FocusZone.HEAD else ("KNEES" if zone == AimSolver.FocusZone.KNEES else "CENTER")
+		lock_text = "LOCK: %s · %s" % [floor_lbl, zname]
+	elif target != null and target is Node and (target as Node).is_in_group("accident_hazards"):
+		lock_text = "LOCK: ⚡ OVERHEAD CABLE"
 
 	hud_updated.emit({
 		"rating": GameState.evaluator.rating_label(),
-		"weapon": "HOLSTERED" if is_holstered else (".45 HEAVY" if is_heavy_equipped else "9MM SILENCED"),
+		"objective": "EXTRACT AT SOUTH GATE" if GameState.objective_complete else "SECURE 2F SECURITY INTEL",
+		"objective_done": GameState.objective_complete,
+		"complete": GameState.infiltration_complete,
+		"downed": is_downed,
+		"elapsed": GameState.elapsed_sec,
+		"accidents": GameState.evaluator.accident_kills_count,
+		"hp": hp,
+		"max_hp": max_hp,
+		"lures": lures_left,
+		"traps": tripwires_left,
+		"trap_mode": trap_mode,
+		"disguise": active_disguise,
+		"holstered": is_holstered,
+		"weapon": "TRAP MODE" if trap_mode else ("HOLSTERED" if is_holstered else (".45 HEAVY" if is_heavy_equipped else "9MM SILENCED")),
 		"ammo": ammo_45 if is_heavy_equipped else ammo_9mm,
 		"focus": focus_ctrl.concentration,
-		"focus_active": _focus_active,
 		"lock_text": lock_text,
+		"context": _get_context_prompt(),
 		"toast": _status_toast,
-		"crouching": is_crouching,
 	})
 
 
-func _apply_ghost_tint(root: Node) -> void:
+func _apply_outfit_tint() -> void:
+	if _model_root == null:
+		return
 	var meshes: Array[MeshInstance3D] = []
-	_collect_meshes(root, meshes)
+	_collect_meshes(_model_root, meshes)
 
-	var charcoal_mat: StandardMaterial3D = StandardMaterial3D.new()
-	charcoal_mat.albedo_color = Color(0.11, 0.13, 0.16, 1.0)
-	charcoal_mat.roughness = 0.62
-	charcoal_mat.metallic = 0.25
-	charcoal_mat.rim_enabled = true
-	charcoal_mat.rim = 0.65
-	charcoal_mat.rim_tint = 0.25
-	charcoal_mat.emission_enabled = true
-	charcoal_mat.emission = Color(0.03, 0.12, 0.18, 1.0)
-	charcoal_mat.emission_energy_multiplier = 0.35
+	var is_tech: bool = active_disguise == "technician"
+	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.68, 0.56, 0.16, 1.0) if is_tech else Color(0.11, 0.13, 0.16, 1.0)
+	body_mat.roughness = 0.62
+	body_mat.metallic = 0.22
+	body_mat.rim_enabled = true
+	body_mat.rim = 0.65
+	body_mat.emission_enabled = true
+	body_mat.emission = Color(0.24, 0.18, 0.04, 1.0) if is_tech else Color(0.03, 0.12, 0.18, 1.0)
+	body_mat.emission_energy_multiplier = 0.35
 
-	var cyan_visor: StandardMaterial3D = StandardMaterial3D.new()
-	cyan_visor.albedo_color = Color(0.24, 0.85, 1.0, 1.0)
-	cyan_visor.emission_enabled = true
-	cyan_visor.emission = Color(0.24, 0.88, 1.0, 1.0)
-	cyan_visor.emission_energy_multiplier = 1.9
+	var visor_mat: StandardMaterial3D = StandardMaterial3D.new()
+	visor_mat.albedo_color = Color(1.0, 0.88, 0.28, 1.0) if is_tech else Color(0.24, 0.85, 1.0, 1.0)
+	visor_mat.emission_enabled = true
+	visor_mat.emission = visor_mat.albedo_color
+	visor_mat.emission_energy_multiplier = 1.8
 
 	for m: MeshInstance3D in meshes:
 		if m.name == "Soldier_body":
-			m.set_surface_override_material(0, charcoal_mat)
+			m.set_surface_override_material(0, body_mat)
 		elif m.name == "Soldier_head":
-			m.set_surface_override_material(0, charcoal_mat)
+			m.set_surface_override_material(0, body_mat)
 			if m.get_surface_override_material_count() > 1:
-				m.set_surface_override_material(1, cyan_visor)
+				m.set_surface_override_material(1, visor_mat)
 
 
 func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:

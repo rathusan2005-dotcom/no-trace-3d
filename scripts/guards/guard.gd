@@ -1,0 +1,837 @@
+class_name GuardController
+extends CharacterBody3D
+
+## Full Tier 1 tactical guard AI using Swat.fbx + MixamoAnimator + MixamoRagdoll:
+## - Patrol via NavigationAgent3D
+## - Dynamic floor vision cone + Hitman-style Disguise & Enforcer suspicion meter
+## - Per-room darkness reaction with weapon-mounted SpotLight3D sweeping +/-45 deg
+## - Alert cover-seeking (CoverPoint Marker3Ds) + Duck -> Peek/Telegraph -> Burst -> Duck
+## - NoiseBus & Evidence discovery (Accident Kills preserve NO TRACE)
+## - Dragging & hiding support
+
+enum State {
+	PATROL,
+	SUSPICIOUS,
+	INVESTIGATING,
+	ALERT,
+	WOUNDED_KNEES,
+	ELECTROCUTING,
+	DOWNED,
+	HIDDEN,
+}
+
+enum CombatPhase {
+	SEEK_COVER,
+	DUCK,
+	PEEK,
+	BURST,
+}
+
+@export var guard_name: String = "OIS GUARD"
+@export var floor_label: String = "1F"
+@export var is_enforcer: bool = false
+@export var patrol_points: Array[Vector3] = []
+@export var allowed_disguise_tag: String = "technician"
+@export var guards_restricted_zone: bool = false
+@export var patrol_speed: float = 2.5
+@export var investigate_speed: float = 3.2
+@export var alert_speed: float = 4.8
+@export var sight_range: float = 10.2
+@export var sight_half_angle_deg: float = 36.0
+
+var state: State = State.PATROL
+var is_accident: bool = false
+var suspicion: float = 0.0
+var is_being_dragged: bool = false
+
+var _model_root: Node3D
+var _animator: MixamoAnimator
+var _ragdoll: MixamoRagdoll
+var _nav_agent: NavigationAgent3D
+var _flashlight: SpotLight3D
+var _vision_mesh: ImmediateMesh
+var _vision_inst: MeshInstance3D
+var _vision_mat: StandardMaterial3D
+var _laser_mesh: ImmediateMesh
+var _laser_inst: MeshInstance3D
+var _laser_mat: StandardMaterial3D
+var _status_label: Label3D
+var _arc_light: OmniLight3D
+var _smoke_particles: GPUParticles3D
+var _mesh_instances: Array[MeshInstance3D] = []
+var _xray_mat: StandardMaterial3D
+var _charred_mat: StandardMaterial3D
+
+var _patrol_idx: int = 0
+var _wait_timer: float = 0.0
+var _investigate_target: Vector3 = Vector3.ZERO
+var _investigate_timer: float = 0.0
+var _sweep_phase: float = 0.0
+var _base_yaw: float = 0.0
+var _in_dark_room: bool = false
+var _alert_lost_timer: float = 0.0
+var _combat_phase: CombatPhase = CombatPhase.SEEK_COVER
+var _combat_timer: float = 0.0
+var _burst_shots_left: int = 0
+var _cover_target: Vector3 = Vector3.ZERO
+var _electrocute_timer: float = 0.0
+var _evidence_reported: bool = false
+var _last_seen_player_pos: Vector3 = Vector3.ZERO
+var _player_ref: PlayerController = null
+var _gravity: float = 18.0
+
+
+func _ready() -> void:
+	add_to_group("guards")
+	collision_layer = 1 << 2  # Layer 3: Guard
+	collision_mask = 1 | (1 << 6)  # World | Cover
+
+	_model_root = get_node_or_null("SwatModel") as Node3D
+	if _model_root != null:
+		_collect_meshes(_model_root, _mesh_instances)
+		_apply_guard_tint()
+		_animator = MixamoAnimator.new()
+		_animator.name = "MixamoAnimator"
+		add_child(_animator)
+		if _animator.setup(_model_root):
+			_animator.play_state("idle_pistol", 0.05)
+
+		_ragdoll = MixamoRagdoll.new()
+		_ragdoll.name = "MixamoRagdoll"
+		add_child(_ragdoll)
+		_ragdoll.setup(_model_root)
+
+	_nav_agent = NavigationAgent3D.new()
+	_nav_agent.path_desired_distance = 0.55
+	_nav_agent.target_desired_distance = 0.65
+	_nav_agent.radius = 0.42
+	_nav_agent.avoidance_enabled = false
+	add_child(_nav_agent)
+
+	_setup_flashlight()
+	_setup_vision_cone()
+	_setup_warning_laser()
+	_setup_labels_and_fx()
+
+	NoiseBus.noise_emitted.connect(_on_noise_emitted)
+	_base_yaw = _model_root.rotation.y if _model_root != null else 0.0
+
+	if patrol_points.size() > 0:
+		call_deferred("_start_patrol_waypoint")
+
+
+func _setup_flashlight() -> void:
+	_flashlight = SpotLight3D.new()
+	_flashlight.light_color = Color(0.92, 0.96, 1.0, 1.0)
+	_flashlight.light_energy = 7.5
+	_flashlight.light_volumetric_fog_energy = 2.4
+	_flashlight.spot_range = 12.0
+	_flashlight.spot_angle = 26.0
+	_flashlight.shadow_enabled = false
+	_flashlight.visible = false
+	_flashlight.position = Vector3(0.0, 1.32, 0.45)
+	_flashlight.rotation = Vector3(-0.08, PI, 0.0)
+	if _model_root != null:
+		_model_root.add_child(_flashlight)
+	else:
+		add_child(_flashlight)
+
+
+func _setup_vision_cone() -> void:
+	_vision_mesh = ImmediateMesh.new()
+	_vision_inst = MeshInstance3D.new()
+	_vision_inst.mesh = _vision_mesh
+	_vision_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_vision_mat = StandardMaterial3D.new()
+	_vision_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_vision_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_vision_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_vision_mat.albedo_color = Color(0.28, 0.78, 0.96, 0.14)
+	add_child(_vision_inst)
+
+
+func _setup_warning_laser() -> void:
+	_laser_mesh = ImmediateMesh.new()
+	_laser_inst = MeshInstance3D.new()
+	_laser_inst.mesh = _laser_mesh
+	_laser_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_laser_mat = StandardMaterial3D.new()
+	_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_laser_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_laser_mat.albedo_color = Color(1.0, 0.20, 0.16, 0.92)
+	add_child(_laser_inst)
+
+
+func _setup_labels_and_fx() -> void:
+	_status_label = Label3D.new()
+	_status_label.position = Vector3(0.0, 2.22, 0.0)
+	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_status_label.font_size = 28
+	_status_label.outline_size = 8
+	_update_status_badge()
+	add_child(_status_label)
+
+	_arc_light = OmniLight3D.new()
+	_arc_light.position = Vector3(0.0, 1.0, 0.0)
+	_arc_light.light_color = Color(0.28, 0.88, 1.0, 1.0)
+	_arc_light.light_energy = 0.0
+	_arc_light.omni_range = 6.5
+	add_child(_arc_light)
+
+	_xray_mat = StandardMaterial3D.new()
+	_xray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_xray_mat.albedo_color = Color(0.88, 0.98, 1.0, 1.0)
+	_xray_mat.emission_enabled = true
+	_xray_mat.emission = Color(0.32, 0.92, 1.0, 1.0)
+	_xray_mat.emission_energy_multiplier = 3.2
+
+	_charred_mat = StandardMaterial3D.new()
+	_charred_mat.albedo_color = Color(0.06, 0.06, 0.07, 1.0)
+	_charred_mat.roughness = 0.95
+	_charred_mat.metallic = 0.05
+
+	_smoke_particles = _create_smoke_emitter()
+	add_child(_smoke_particles)
+
+
+func _start_patrol_waypoint() -> void:
+	if patrol_points.size() > 0 and _nav_agent != null:
+		_nav_agent.target_position = patrol_points[_patrol_idx]
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.HIDDEN:
+		return
+
+	if _player_ref == null:
+		_player_ref = get_tree().get_first_node_in_group("player") as PlayerController
+
+	if state == State.ELECTROCUTING:
+		_tick_electrocution(delta)
+		return
+
+	if state == State.DOWNED:
+		_vision_mesh.clear_surfaces()
+		_laser_mesh.clear_surfaces()
+		if _ragdoll != null and _ragdoll.is_active:
+			var hips_pos: Vector3 = _ragdoll.get_hips_world_position()
+			_status_label.global_position = hips_pos + Vector3(0.0, 0.90, 0.0)
+			_smoke_particles.global_position = hips_pos + Vector3(0.0, 0.15, 0.0)
+		return
+
+	if state == State.WOUNDED_KNEES:
+		_vision_mesh.clear_surfaces()
+		_laser_mesh.clear_surfaces()
+		return
+
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	else:
+		velocity.y = 0.0
+
+	_scan_for_player(delta)
+	_scan_for_evidence()
+
+	match state:
+		State.PATROL:
+			_tick_patrol(delta)
+		State.SUSPICIOUS:
+			_tick_suspicious(delta)
+		State.INVESTIGATING:
+			_tick_investigate(delta)
+		State.ALERT:
+			_tick_alert(delta)
+
+	move_and_slide()
+	_draw_vision_cone()
+	_update_status_badge()
+
+
+func _tick_patrol(delta: float) -> void:
+	_laser_mesh.clear_surfaces()
+	if patrol_points.is_empty():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if _animator != null:
+			_animator.play_state("idle_pistol", 0.15)
+		return
+
+	if _wait_timer > 0.0:
+		_wait_timer -= delta
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if _animator != null:
+			_animator.play_state("idle_pistol", 0.15)
+		if _wait_timer <= 0.0:
+			_patrol_idx = (_patrol_idx + 1) % patrol_points.size()
+			_nav_agent.target_position = patrol_points[_patrol_idx]
+		return
+
+	if _nav_agent.is_navigation_finished():
+		_wait_timer = 1.6
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+
+	_move_along_nav(patrol_speed, delta, "walk_pistol")
+
+
+func _tick_suspicious(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_laser_mesh.clear_surfaces()
+	if _animator != null:
+		_animator.play_state("idle_pistol", 0.12)
+	_face_point(_last_seen_player_pos, delta, 10.0)
+	if suspicion <= 0.05:
+		state = State.PATROL
+
+
+func _tick_investigate(delta: float) -> void:
+	_laser_mesh.clear_surfaces()
+	if not _nav_agent.is_navigation_finished():
+		_move_along_nav(investigate_speed, delta, "walk_pistol")
+		_base_yaw = _model_root.rotation.y if _model_root != null else _base_yaw
+		return
+
+	# Reached investigation point: sweep left <-> right (+/-45 deg) with flashlight!
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if _animator != null:
+		_animator.play_state("idle_pistol", 0.15)
+	_investigate_timer += delta
+	_sweep_phase += delta * 2.1
+	if _model_root != null:
+		var target_yaw: float = _base_yaw + sin(_sweep_phase) * deg_to_rad(45.0)
+		_model_root.rotation.y = lerp_angle(_model_root.rotation.y, target_yaw, 1.0 - exp(-8.0 * delta))
+
+	if _investigate_timer >= 4.5:
+		_investigate_timer = 0.0
+		_in_dark_room = false
+		_flashlight.visible = false
+		state = State.PATROL
+		_start_patrol_waypoint()
+
+
+func _tick_alert(delta: float) -> void:
+	if _player_ref == null or _player_ref.is_downed:
+		_laser_mesh.clear_surfaces()
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+
+	var sees_now: bool = _has_los_to_point(_player_ref.global_position + Vector3(0.0, 1.2, 0.0), sight_range * 1.35)
+	if sees_now:
+		_last_seen_player_pos = _player_ref.global_position
+		_alert_lost_timer = 0.0
+	else:
+		_alert_lost_timer += delta
+		if _alert_lost_timer > 9.0:
+			_alert_lost_timer = 0.0
+			_laser_mesh.clear_surfaces()
+			state = State.INVESTIGATING
+			_investigate_target = _last_seen_player_pos
+			_nav_agent.target_position = _investigate_target
+			_investigate_timer = 0.0
+			return
+
+	match _combat_phase:
+		CombatPhase.SEEK_COVER:
+			_laser_mesh.clear_surfaces()
+			if _nav_agent.is_navigation_finished():
+				_combat_phase = CombatPhase.DUCK
+				_combat_timer = 1.15
+				velocity.x = 0.0
+				velocity.z = 0.0
+			else:
+				_move_along_nav(alert_speed, delta, "run_pistol")
+
+		CombatPhase.DUCK:
+			_laser_mesh.clear_surfaces()
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if _animator != null:
+				_animator.play_state("crouch_idle", 0.12)
+			_face_point(_last_seen_player_pos, delta, 12.0)
+			_combat_timer -= delta
+			if _combat_timer <= 0.0:
+				_combat_phase = CombatPhase.PEEK
+				_combat_timer = 0.55
+
+		CombatPhase.PEEK:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if _animator != null:
+				_animator.play_state("idle_pistol", 0.10)
+			_face_point(_last_seen_player_pos, delta, 16.0)
+			_draw_warning_laser(_last_seen_player_pos + Vector3(0.0, 1.1, 0.0))
+			_combat_timer -= delta
+			if _combat_timer <= 0.0:
+				_combat_phase = CombatPhase.BURST
+				_burst_shots_left = 2
+				_combat_timer = 0.05
+
+		CombatPhase.BURST:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_face_point(_last_seen_player_pos, delta, 16.0)
+			_draw_warning_laser(_player_ref.global_position + Vector3(0.0, 1.1, 0.0))
+			_combat_timer -= delta
+			if _combat_timer <= 0.0:
+				_fire_at_player()
+				_burst_shots_left -= 1
+				if _burst_shots_left > 0:
+					_combat_timer = 0.24
+				else:
+					_combat_phase = CombatPhase.DUCK
+					_combat_timer = 1.45
+
+
+func _fire_at_player() -> void:
+	if _player_ref == null or _player_ref.is_downed:
+		return
+	AudioManager.play_sfx("res://assets/audio/guard_shot_1.mp3", 0.06, 0.5)
+	NoiseBus.emit_noise(global_position, 14.0, 0, self, true)
+	if _has_los_to_point(_player_ref.global_position + Vector3(0.0, 1.1, 0.0), sight_range * 1.4):
+		_player_ref.take_damage(1)
+
+
+func _tick_electrocution(delta: float) -> void:
+	_vision_mesh.clear_surfaces()
+	_laser_mesh.clear_surfaces()
+	_electrocute_timer += delta
+	var strobe: bool = int(_electrocute_timer * 20.0) % 2 == 0
+	if _electrocute_timer < 1.35:
+		_arc_light.light_energy = 9.5 if strobe else 2.2
+		_override_all_meshes(_xray_mat if strobe else null)
+	else:
+		_arc_light.light_energy = 0.0
+		_override_all_meshes(_charred_mat)
+		_smoke_particles.emitting = true
+		state = State.DOWNED
+		is_accident = true
+		collision_layer = 0
+		collision_mask = 0
+		if _ragdoll != null:
+			_ragdoll.activate(Vector3(0.0, -0.4, 0.3), 10.0, AimSolver.FocusZone.CENTER)
+		_status_label.text = "ACCIDENT KILL · NO TRACE OK"
+		_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
+
+
+func _scan_for_player(delta: float) -> void:
+	if _player_ref == null or _player_ref.is_downed:
+		return
+
+	var eff_range: float = 6.8 if _in_dark_room else (6.5 if is_enforcer and not _player_ref.active_disguise.is_empty() else sight_range)
+	var player_pos: Vector3 = _player_ref.global_position + Vector3(0.0, 1.05, 0.0)
+	var to_player: Vector3 = player_pos - (global_position + Vector3(0.0, 1.3, 0.0))
+	var dist: float = to_player.length()
+	var can_see: bool = false
+
+	if dist <= eff_range and absf(to_player.y) < 5.0:
+		var flat_to: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
+		if flat_to.length_squared() > 0.01:
+			var fwd: Vector3 = _get_facing_forward()
+			var angle_deg: float = rad_to_deg(acos(clampf(fwd.dot(flat_to.normalized()), -1.0, 1.0)))
+			if angle_deg <= sight_half_angle_deg:
+				can_see = _has_los_to_point(player_pos, eff_range + 1.0)
+
+	if not can_see:
+		if state != State.ALERT:
+			suspicion = maxf(0.0, suspicion - delta * 0.45)
+		return
+
+	var vis: Dictionary = DisguiseRules.evaluate_visibility(
+		_player_ref.active_disguise,
+		allowed_disguise_tag,
+		guards_restricted_zone,
+		_player_ref.is_holstered,
+		_player_ref.is_crouching,
+		Input.is_action_pressed("sprint"),
+		_player_ref.is_dragging_body(),
+		is_enforcer
+	)
+	if bool(vis["blends_in"]):
+		suspicion = maxf(0.0, suspicion - delta * 0.6)
+		return
+
+	_last_seen_player_pos = _player_ref.global_position
+	var rate: float = float(vis["suspicion_rate"]) * lerpf(1.35, 0.65, clampf(dist / eff_range, 0.0, 1.0))
+	suspicion = clampf(suspicion + rate * delta, 0.0, 1.0)
+
+	if suspicion >= 1.0 and state != State.ALERT:
+		enter_alert(_player_ref.global_position, true)
+	elif suspicion >= 0.25 and state == State.PATROL:
+		state = State.SUSPICIOUS
+
+
+func _scan_for_evidence() -> void:
+	for node: Node in get_tree().get_nodes_in_group("guards"):
+		if node == self or not (node is GuardController):
+			continue
+		var other: GuardController = node as GuardController
+		if other.state != State.DOWNED or other._evidence_reported:
+			continue
+		var body_pos: Vector3 = other.get_hips_world_position()
+		var dist: float = global_position.distance_to(body_pos)
+		if dist > sight_range * 0.9:
+			continue
+		var flat: Vector3 = Vector3(body_pos.x - global_position.x, 0.0, body_pos.z - global_position.z)
+		if flat.length_squared() > 0.05:
+			var angle_deg: float = rad_to_deg(acos(clampf(_get_facing_forward().dot(flat.normalized()), -1.0, 1.0)))
+			if angle_deg <= sight_half_angle_deg and _has_los_to_point(body_pos + Vector3(0.0, 0.2, 0.0), sight_range):
+				other._evidence_reported = true
+				GameState.evaluator.record_body_discovered(other.is_accident)
+				if other.is_accident:
+					# Investigate industrial mishap calmly — NO global alarm, NO TRACE intact!
+					_investigate_target = body_pos
+					_nav_agent.target_position = body_pos
+					_investigate_timer = 0.0
+					if state == State.PATROL:
+						state = State.INVESTIGATING
+				else:
+					_investigate_target = body_pos
+					_nav_agent.target_position = body_pos
+					_investigate_timer = 0.0
+					_flashlight.visible = true
+					state = State.INVESTIGATING
+
+
+func enter_alert(last_pos: Vector3, propagate: bool = false) -> void:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING, State.WOUNDED_KNEES]:
+		return
+	state = State.ALERT
+	suspicion = 1.0
+	_last_seen_player_pos = last_pos
+	_alert_lost_timer = 0.0
+	GameState.evaluator.record_spotted()
+	_pick_best_cover_point(last_pos)
+	if propagate:
+		for g: Node in get_tree().get_nodes_in_group("guards"):
+			if g != self and g is GuardController:
+				var og: GuardController = g as GuardController
+				if og.global_position.distance_to(global_position) < 11.0 and og.state != State.ALERT:
+					og.enter_alert(last_pos, false)
+
+
+func _pick_best_cover_point(threat_pos: Vector3) -> void:
+	var best_pt: Vector3 = Vector3.ZERO
+	var found: bool = false
+	var best_score: float = INF
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for cp: Node in get_tree().get_nodes_in_group("cover_points"):
+		if not (cp is Node3D):
+			continue
+		var p: Vector3 = (cp as Node3D).global_position
+		if absf(p.y - global_position.y) > 2.2:
+			continue
+		var d: float = p.distance_to(global_position)
+		if d > 14.0 or p.distance_to(threat_pos) < 3.0:
+			continue
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			p + Vector3(0.0, 0.9, 0.0),
+			threat_pos + Vector3(0.0, 1.0, 0.0),
+			1 | (1 << 6)
+		)
+		if not space.intersect_ray(q).is_empty():
+			if d < best_score:
+				best_score = d
+				best_pt = p
+				found = true
+
+	if found:
+		_cover_target = best_pt
+		_nav_agent.target_position = _cover_target
+		_combat_phase = CombatPhase.SEEK_COVER
+	else:
+		_combat_phase = CombatPhase.PEEK
+		_combat_timer = 0.55
+
+
+func on_room_lights_cut(room_center: Vector3, room_radius: float, switch_pos: Vector3) -> void:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING, State.WOUNDED_KNEES, State.ALERT]:
+		return
+	if global_position.distance_to(room_center) <= room_radius:
+		_in_dark_room = true
+		_flashlight.visible = true
+		_investigate_target = switch_pos
+		_nav_agent.target_position = switch_pos
+		_investigate_timer = 0.0
+		state = State.INVESTIGATING
+
+
+func _on_noise_emitted(origin: Vector3, radius: float, _floor_index: int, source: Node, is_gunshot: bool) -> void:
+	if source == self or state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING, State.WOUNDED_KNEES, State.ALERT]:
+		return
+	var dist: float = global_position.distance_to(origin)
+	if dist <= radius and (is_gunshot or absf(origin.y - global_position.y) < 3.5):
+		_investigate_target = origin
+		_nav_agent.target_position = origin
+		_investigate_timer = 0.0
+		_base_yaw = _model_root.rotation.y if _model_root != null else _base_yaw
+		state = State.INVESTIGATING
+
+
+func is_actively_alert() -> bool:
+	return state == State.ALERT
+
+
+func get_zone_world_point(zone: AimSolver.FocusZone) -> Vector3:
+	match zone:
+		AimSolver.FocusZone.HEAD:
+			return global_position + Vector3(0.0, 1.56, 0.0)
+		AimSolver.FocusZone.KNEES:
+			return global_position + Vector3(0.0, 0.48, 0.0)
+		_:
+			var cy: float = 0.72 if state == State.WOUNDED_KNEES else 1.08
+			return global_position + Vector3(0.0, cy, 0.0)
+
+
+func get_hips_world_position() -> Vector3:
+	if _ragdoll != null and _ragdoll.is_active:
+		return _ragdoll.get_hips_world_position()
+	return global_position + Vector3(0.0, 0.96, 0.0)
+
+
+func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool, shot_dir: Vector3 = Vector3.FORWARD) -> String:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING]:
+		return "DOWN"
+	if zone == AimSolver.FocusZone.KNEES and not is_heavy and state != State.WOUNDED_KNEES:
+		state = State.WOUNDED_KNEES
+		velocity = Vector3.ZERO
+		_flashlight.visible = false
+		if _animator != null:
+			_animator.play_state("kneel_pistol", 0.12)
+		_status_label.text = "WOUNDED (KNEES)"
+		_status_label.modulate = Color(0.32, 0.95, 0.85, 1.0)
+		return "WOUNDED"
+
+	state = State.DOWNED
+	is_accident = false
+	collision_layer = 0
+	collision_mask = 0
+	_flashlight.visible = false
+	var impulse: float = 95.0 if is_heavy else 38.0
+	if _ragdoll != null:
+		_ragdoll.activate(shot_dir, impulse, zone)
+	_status_label.text = "HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy else "DOWNED")
+	_status_label.modulate = Color(1.0, 0.38, 0.28, 1.0)
+	return "KILL"
+
+
+func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING]:
+		return false
+	state = State.DOWNED
+	is_accident = false
+	collision_layer = 0
+	collision_mask = 0
+	_flashlight.visible = false
+	if _ragdoll != null:
+		_ragdoll.activate(from_dir, 14.0, AimSolver.FocusZone.CENTER)
+	_status_label.text = "SILENT TAKEDOWN"
+	_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)
+	return true
+
+
+func apply_tripwire_shock() -> bool:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING]:
+		return false
+	state = State.DOWNED
+	is_accident = false
+	collision_layer = 0
+	collision_mask = 0
+	_flashlight.visible = false
+	if _ragdoll != null:
+		_ragdoll.activate(Vector3(0.0, 0.2, 0.3), 18.0, AimSolver.FocusZone.CENTER)
+	_status_label.text = "SHOCK TRIPWIRE KO"
+	_status_label.modulate = Color(0.32, 0.95, 1.0, 1.0)
+	return true
+
+
+func trigger_electrocution() -> bool:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING]:
+		return false
+	state = State.ELECTROCUTING
+	_electrocute_timer = 0.0
+	_flashlight.visible = false
+	_status_label.text = "⚡ ELECTROCUTING..."
+	_status_label.modulate = Color(0.35, 0.92, 1.0, 1.0)
+	if _animator != null:
+		_animator.play_state("electrocuted", 0.06, 1.35, true)
+	return true
+
+
+func set_dragged(dragging: bool, anchor_pos: Vector3) -> void:
+	is_being_dragged = dragging
+	if dragging and state == State.DOWNED:
+		global_position = global_position.lerp(anchor_pos, 0.35)
+
+
+func mark_hidden() -> void:
+	state = State.HIDDEN
+	is_being_dragged = false
+	_evidence_reported = true
+	visible = false
+
+
+func _move_along_nav(speed: float, delta: float, anim_name: String) -> void:
+	var next_pos: Vector3 = _nav_agent.get_next_path_position()
+	var dir: Vector3 = next_pos - global_position
+	dir.y = 0.0
+	if dir.length_squared() > 0.02:
+		dir = dir.normalized()
+		velocity.x = dir.x * speed
+		velocity.z = dir.z * speed
+		_face_point(next_pos, delta, 9.0)
+		if _animator != null:
+			_animator.play_state(anim_name, 0.14)
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+
+func _face_point(target_pos: Vector3, delta: float, turn_speed: float) -> void:
+	if _model_root == null:
+		return
+	var d: Vector3 = target_pos - global_position
+	d.y = 0.0
+	if d.length_squared() > 0.01:
+		var yaw: float = atan2(d.x, d.z)
+		_model_root.rotation.y = lerp_angle(_model_root.rotation.y, yaw, 1.0 - exp(-turn_speed * delta))
+
+
+func _get_facing_forward() -> Vector3:
+	if _model_root == null:
+		return Vector3.FORWARD
+	return Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
+
+
+func _has_los_to_point(target_pos: Vector3, max_dist: float) -> bool:
+	var origin: Vector3 = global_position + Vector3(0.0, 1.35, 0.0)
+	if origin.distance_to(target_pos) > max_dist:
+		return false
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, target_pos, 1 | (1 << 6))
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _draw_vision_cone() -> void:
+	_vision_mesh.clear_surfaces()
+	var range_d: float = 6.8 if _in_dark_room else sight_range
+	var col: Color = Color(0.26, 0.78, 0.96, 0.13)
+	if state == State.ALERT:
+		col = Color(1.0, 0.22, 0.18, 0.20)
+	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
+		col = Color(1.0, 0.74, 0.22, 0.18)
+	_vision_mat.albedo_color = col
+
+	var fwd: Vector3 = _get_facing_forward()
+	var base_ang: float = atan2(fwd.x, fwd.z)
+	var half_rad: float = deg_to_rad(sight_half_angle_deg)
+	var steps: int = 12
+	var apex: Vector3 = Vector3(0.0, 0.06, 0.0)
+
+	_vision_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _vision_mat)
+	for i: int in steps:
+		var a0: float = base_ang - half_rad + (2.0 * half_rad) * (float(i) / steps)
+		var a1: float = base_ang - half_rad + (2.0 * half_rad) * (float(i + 1) / steps)
+		var p0: Vector3 = apex + Vector3(sin(a0) * range_d, 0.0, cos(a0) * range_d)
+		var p1: Vector3 = apex + Vector3(sin(a1) * range_d, 0.0, cos(a1) * range_d)
+		_vision_mesh.surface_add_vertex(apex)
+		_vision_mesh.surface_add_vertex(p0)
+		_vision_mesh.surface_add_vertex(p1)
+	_vision_mesh.surface_end()
+
+
+func _draw_warning_laser(target_world: Vector3) -> void:
+	_laser_mesh.clear_surfaces()
+	var local_start: Vector3 = Vector3(0.0, 1.32, 0.0) + _get_facing_forward() * 0.45
+	var local_end: Vector3 = to_local(target_world)
+	_laser_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _laser_mat)
+	_laser_mesh.surface_add_vertex(local_start)
+	_laser_mesh.surface_add_vertex(local_end)
+	_laser_mesh.surface_end()
+
+
+func _update_status_badge() -> void:
+	if state == State.ALERT:
+		_status_label.text = "!"
+		_status_label.modulate = Color(1.0, 0.24, 0.20, 1.0)
+	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
+		_status_label.text = "?"
+		_status_label.modulate = Color(1.0, 0.78, 0.24, 1.0)
+	elif is_enforcer:
+		_status_label.text = "●"
+		_status_label.modulate = Color(1.0, 1.0, 1.0, 0.98)
+	else:
+		_status_label.text = ""
+
+
+func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n is MeshInstance3D:
+		out.append(n as MeshInstance3D)
+	for c: Node in n.get_children():
+		_collect_meshes(c, out)
+
+
+func _apply_guard_tint() -> void:
+	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.18, 0.14, 0.16, 1.0) if is_enforcer else Color(0.13, 0.16, 0.23, 1.0)
+	body_mat.roughness = 0.66
+	body_mat.metallic = 0.2
+	body_mat.rim_enabled = true
+	body_mat.rim = 0.55
+	body_mat.emission_enabled = true
+	body_mat.emission = Color(0.28, 0.05, 0.05, 1.0)
+	body_mat.emission_energy_multiplier = 0.35
+
+	var visor_mat: StandardMaterial3D = StandardMaterial3D.new()
+	visor_mat.albedo_color = Color(1.0, 0.92, 0.88, 1.0) if is_enforcer else Color(0.88, 0.16, 0.16, 1.0)
+	visor_mat.emission_enabled = true
+	visor_mat.emission = Color(1.0, 0.95, 0.88, 1.0) if is_enforcer else Color(1.0, 0.22, 0.18, 1.0)
+	visor_mat.emission_energy_multiplier = 1.65
+
+	for m: MeshInstance3D in _mesh_instances:
+		if m.name == "Soldier_body":
+			m.set_surface_override_material(0, body_mat)
+		elif m.name == "Soldier_head":
+			m.set_surface_override_material(0, body_mat)
+			if m.get_surface_override_material_count() > 1:
+				m.set_surface_override_material(1, visor_mat)
+
+
+func _override_all_meshes(mat: Material) -> void:
+	if mat == null:
+		_apply_guard_tint()
+		return
+	for m: MeshInstance3D in _mesh_instances:
+		for si: int in m.get_surface_override_material_count():
+			m.set_surface_override_material(si, mat)
+
+
+func _create_smoke_emitter() -> GPUParticles3D:
+	var p: GPUParticles3D = GPUParticles3D.new()
+	p.position = Vector3(0.0, 0.28, 0.25)
+	p.emitting = false
+	p.amount = 18
+	p.lifetime = 1.8
+	var pmat: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	pmat.direction = Vector3(0.0, 1.0, 0.0)
+	pmat.spread = 22.0
+	pmat.initial_velocity_min = 0.35
+	pmat.initial_velocity_max = 0.85
+	pmat.gravity = Vector3(0.0, 0.2, 0.0)
+	pmat.scale_min = 0.14
+	pmat.scale_max = 0.38
+	p.process_material = pmat
+
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = 0.18
+	sphere.height = 0.36
+	var smat: StandardMaterial3D = StandardMaterial3D.new()
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.16, 0.17, 0.19, 0.42)
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sphere.material = smat
+	p.draw_pass_1 = sphere
+	return p

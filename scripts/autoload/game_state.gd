@@ -7,6 +7,9 @@ const DEFAULT_TUNING_PATH: String = "res://resources/default_tuning.tres"
 
 var tuning: TuningConfig
 var evaluator: NoTraceEvaluator
+var objective_complete: bool = false
+var infiltration_complete: bool = false
+var elapsed_sec: float = 0.0
 
 
 func _ready() -> void:
@@ -21,3 +24,6 @@ func _ready() -> void:
 
 func reset_infiltration() -> void:
 	evaluator.reset()
+	objective_complete = false
+	infiltration_complete = false
+	elapsed_sec = 0.0

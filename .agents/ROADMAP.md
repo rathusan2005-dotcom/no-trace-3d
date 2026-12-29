@@ -6,15 +6,15 @@
 - [x] Install Godot 4.8 locally and open/verify `greybox_vertical_slice.tscn` + add headless unit tests (`tests/run_unit_tests.gd`)
 - [x] Source Mixamo `Swat.fbx` + `Pistol_Handgun Locomotion Pack` + core clips (`12` clips loaded via `MixamoAnimator` w/ X/Z root-motion stripping)
 - [x] Add `MixamoRagdoll` (`PhysicalBoneSimulator3D` w/ 11 limb capsules, directional shot impulse, and auto-settle) + `13.5` diorama ortho camera + `PuddleSparkVfx`
-- [ ] Build `GreyboxVerticalSlice.tscn` (Rule of Three Routes, multi-elevation 1F/2F, 4-Rule Density Pass)
-- [ ] Implement cutaway wall/roof ink-cap shader + fixed angled ortho `Camera3D` + live cross-floor drop-line aiming & Focus `HEAD`/`KNEES` flick
-- [ ] Build `Player.tscn` (cover snap, one silent takedown, dual-caliber `9MM`/`.45`, Dynamic Extraction)
-- [ ] Build `Guard.tscn` (`Patrol → Suspicious → Investigating → Alert`, `CoverPoint` peek/burst loop, active `±45°` flashlight sweep)
-- [ ] Build `RoomLightSwitch.tscn` (per-room blackout + guard investigation)
-- [ ] Build `AccidentHazard.tscn`: **Electrocuted Puddle** (blue arcs → x-ray skeleton flash → blackened smoking collapse)
-- [ ] Build `DisguisePickup.tscn` + `Enforcer` white-dot suspicion rule
-- [ ] Build `TrapGadget.tscn`: **Shock Tripwire** (doorframe silent KO)
-- [ ] Mission 4 visual pass using `scenes/clusters/` prefabs, volumetric light cones, puddle roughness masks, and stenciled markings
+- [x] Build `GreyboxVerticalSlice.tscn` (Rule of Three Routes, multi-elevation 1F/2F, runtime navmesh baking, NB3 ref saved)
+- [x] Implement cutaway toggle (`CutawayController`) + fixed angled ortho `Camera3D` + live cross-floor drop-line aiming & Focus `HEAD`/`KNEES` flick
+- [x] Build `Player.tscn` (`3 HP`, one silent takedown, dual-caliber `9MM`/`.45`, lures, drag/hide, flashlight, Dynamic Extraction)
+- [x] Build `Guard.tscn` (`Patrol → Suspicious → Investigating → Alert`, `CoverPoint` peek/burst loop, active `±45°` flashlight sweep, Evidence scanning)
+- [x] Build `RoomLightSwitch.tscn` (per-room blackout + guard investigation)
+- [x] Build `AccidentHazard.tscn`: **Electrocuted Puddle** (shoot cable or `[E]`, blue arcs → x-ray skeleton flash → blackened smoking ragdoll)
+- [x] Build `DisguisePickup.tscn` + `Enforcer` white-dot suspicion rule
+- [x] Build `TrapGadget.tscn`: **Shock Tripwire** (doorframe silent KO)
+- [ ] Playtest & tune Tier 1 greybox feel, then do the Mission 4 / NB3 visual pass (`scenes/clusters/` prefabs, volumetric light cones, puddle roughness masks, stenciled markings)
 
 ## Tier 2 — Alpha Expansion *(After Tier 1 Feels Great)*
 - [ ] Pre-Mission Planning Board (CAD blueprint overlay, entry point, dead-drop, limited attachments)
