@@ -2,8 +2,9 @@ class_name TestDummy
 extends CharacterBody3D
 
 ## Tier 1 greybox guard target using Swat.fbx (dark navy + crimson visor accent)
-## to verify 1F/2F cross-floor aiming, Focus HEAD/KNEES flick, silent takedown,
-## and the Electrocuted Puddle accident kill sequence (blue arcs -> x-ray flash -> blackened collapse).
+## with real MixamoRagdoll physics for 1F/2F cross-floor aiming, Focus HEAD/KNEES flick,
+## silent takedown, and the Electrocuted Puddle accident kill sequence
+## (blue arcs -> x-ray flash -> blackened smoking ragdoll collapse).
 
 enum State {
 	STANDING,
@@ -20,6 +21,7 @@ var is_accident: bool = false
 
 var _model_root: Node3D
 var _animator: MixamoAnimator
+var _ragdoll: MixamoRagdoll
 var _status_label: Label3D
 var _arc_light: OmniLight3D
 var _mesh_instances: Array[MeshInstance3D] = []
@@ -43,10 +45,15 @@ func _ready() -> void:
 		if _animator.setup(_model_root):
 			_animator.play_state("idle_pistol", 0.05)
 
+		_ragdoll = MixamoRagdoll.new()
+		_ragdoll.name = "MixamoRagdoll"
+		add_child(_ragdoll)
+		_ragdoll.setup(_model_root)
+
 	_status_label = Label3D.new()
 	_status_label.position = Vector3(0.0, 2.15, 0.0)
 	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_status_label.font_size = 28
+	_status_label.font_size = 26
 	_status_label.outline_size = 8
 	_status_label.modulate = Color(0.95, 0.45, 0.42, 0.95)
 	_status_label.text = "%s · %s" % [floor_label, display_name]
@@ -76,28 +83,35 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if state != State.ELECTROCUTING:
+	if state == State.ELECTROCUTING:
+		_electrocute_timer += delta
+		# Stylized blue electric arcs + rapid x-ray skeleton flash before blackened ragdoll collapse.
+		var strobe: bool = int(_electrocute_timer * 20.0) % 2 == 0
+		if _electrocute_timer < 1.35:
+			_arc_light.light_energy = 9.5 if strobe else 2.2
+			_override_all_meshes(_xray_mat if strobe else null)
+		else:
+			_arc_light.light_energy = 0.0
+			_override_all_meshes(_charred_mat)
+			_smoke_particles.emitting = true
+			state = State.DOWNED
+			is_accident = true
+			collision_layer = 0
+			collision_mask = 0
+			if _ragdoll != null:
+				_ragdoll.activate(Vector3(0.0, -0.4, 0.3), 10.0, AimSolver.FocusZone.CENTER)
+			elif _animator != null:
+				_animator.play_state("dying", 0.12, 1.25, true)
+			_status_label.text = "ACCIDENT KILL · NO TRACE OK"
+			_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
+			if GameState != null and GameState.evaluator != null:
+				GameState.evaluator.record_body_discovered(true)
 		return
 
-	_electrocute_timer += delta
-	# Stylized blue electric arcs + rapid x-ray skeleton flash before blackened collapse.
-	var strobe: bool = int(_electrocute_timer * 20.0) % 2 == 0
-	if _electrocute_timer < 1.35:
-		_arc_light.light_energy = 9.5 if strobe else 2.2
-		_override_all_meshes(_xray_mat if strobe else null)
-	else:
-		_arc_light.light_energy = 0.0
-		_override_all_meshes(_charred_mat)
-		_smoke_particles.emitting = true
-		state = State.DOWNED
-		is_accident = true
-		collision_layer = 0
-		if _animator != null:
-			_animator.play_state("dying", 0.12, 1.25, true)
-		_status_label.text = "ACCIDENT KILL · NO TRACE OK"
-		_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
-		if GameState != null and GameState.evaluator != null:
-			GameState.evaluator.record_body_discovered(true)
+	if state == State.DOWNED and _ragdoll != null and _ragdoll.is_active:
+		var hips_pos: Vector3 = _ragdoll.get_hips_world_position()
+		_status_label.global_position = hips_pos + Vector3(0.0, 0.95, 0.0)
+		_smoke_particles.global_position = hips_pos + Vector3(0.0, 0.15, 0.0)
 
 
 func get_zone_world_point(zone: AimSolver.FocusZone) -> Vector3:
@@ -111,7 +125,11 @@ func get_zone_world_point(zone: AimSolver.FocusZone) -> Vector3:
 			return global_position + Vector3(0.0, center_y, 0.0)
 
 
-func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool) -> String:
+func apply_shot(
+	zone: AimSolver.FocusZone,
+	is_heavy: bool,
+	shot_dir: Vector3 = Vector3.FORWARD
+) -> String:
 	if state == State.DOWNED or state == State.ELECTROCUTING:
 		return "DOWN"
 
@@ -126,8 +144,13 @@ func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool) -> String:
 	state = State.DOWNED
 	is_accident = false
 	collision_layer = 0
-	if _animator != null:
+	collision_mask = 0
+	var impulse: float = 95.0 if is_heavy else 38.0
+	if _ragdoll != null:
+		_ragdoll.activate(shot_dir, impulse, zone)
+	elif _animator != null:
 		_animator.play_state("dying", 0.10, 1.15, true)
+
 	if zone == AimSolver.FocusZone.HEAD:
 		_status_label.text = "HEADSHOT · ELIMINATED"
 		_status_label.modulate = Color(1.0, 0.34, 0.28, 1.0)
@@ -140,13 +163,16 @@ func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool) -> String:
 	return "KILL"
 
 
-func apply_takedown() -> bool:
+func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
 	if state == State.DOWNED or state == State.ELECTROCUTING:
 		return false
 	state = State.DOWNED
 	is_accident = false
 	collision_layer = 0
-	if _animator != null:
+	collision_mask = 0
+	if _ragdoll != null:
+		_ragdoll.activate(from_dir, 14.0, AimSolver.FocusZone.CENTER)
+	elif _animator != null:
 		_animator.play_state("dying", 0.08, 1.4, true)
 	_status_label.text = "SILENT TAKEDOWN"
 	_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)

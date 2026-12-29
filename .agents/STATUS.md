@@ -8,12 +8,12 @@
 - **Core Scripts Ready:**
   - Autoloads: `GameState`, `NoiseBus`, `AudioManager`
   - Tuning Resource: `TuningConfig` (`resources/default_tuning.tres`)
-  - Systems: `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`, `MixamoAnimator` (`12` clips loaded w/ root-motion X/Z stripping)
-  - Playable Tier 1: `Player` (`scenes/player/player.tscn`), `OrthoFollowCamera`, `AimVisuals`, `TestDummy` (`1F` + `2F` in `greybox_vertical_slice.tscn`), `MinimalHud`
+  - Systems: `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`, `MixamoAnimator` (`12` clips w/ X/Z root-motion stripping), `MixamoRagdoll` (`11` `PhysicalBone3D` capsules w/ cone limits & auto-settle)
+  - Playable Tier 1: `Player` (`scenes/player/player.tscn`), `OrthoFollowCamera` (`13.5` ortho / `15.8` focus), `AimVisuals`, `TestDummy` (`1F` + `2F` railing ragdoll drop), `PuddleSparkVfx` (`[E] ZAP PUDDLE`) in `greybox_vertical_slice.tscn`, `MinimalHud`
   - Tests: `tests/run_unit_tests.gd` (headless) + `--quit-after 5` full scene boot check
 - **Locked Tier 1 Choices:**
-  - **Accident Kill:** **Electrocuted Puddle** (blue electric arcs → x-ray skeleton flash → blackened smoking collapse; `is_accident = true`)
+  - **Accident Kill:** **Electrocuted Puddle** (blue electric arcs → x-ray skeleton flash → blackened smoking ragdoll; `is_accident = true`)
   - **Trap Gadget:** **Shock Tripwire** (doorframe silent KO)
   - **Mixamo Strategy:** Small 6-clip base set up front (`Idle`, `Walk`, `Crouch Walk`, `Aim/Shoot`, `Takedown`, `Collapse`)
   - **Keybinds:** Placeholder semantic `InputMap` actions; finalize ergonomics after mechanics exist
-- **Next Step:** Playtest `greybox_vertical_slice.tscn` (`F5` in Godot 4.8) to tune camera/aim/Focus feel and `HEAD`/`KNEES` flick, then build out the **3-route Greybox Vertical Slice**, live `Guard.tscn` AI (`CoverPoint` peek/burst + flashlight sweep), `RoomLightSwitch.tscn`, `DisguisePickup.tscn`, and `TrapGadget.tscn` (`Shock Tripwire`).
+- **Next Step:** Playtest `greybox_vertical_slice.tscn` (`Cmd + B` in Godot 4.8) to verify ragdoll tumble off 2F railing, `13.5` diorama camera framing, and sparking puddle zap; retry NB3 Tier 1 layout ref (hit HTTP 503 earlier) or greybox the 3-route compound directly + add live `Guard.tscn` AI (`CoverPoint` peek/burst + flashlight sweep).

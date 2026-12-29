@@ -10,6 +10,7 @@ signal hud_updated(state: Dictionary)
 @export var camera_path: NodePath
 @export var aim_visuals_path: NodePath
 @export var puddle_target_path: NodePath
+@export var puddle_vfx_path: NodePath
 @export var puddle_position: Vector3 = Vector3(-1.8, 0.02, 4.0)
 
 var aim_solver: AimSolver = AimSolver.new()
@@ -295,9 +296,14 @@ func _try_fire() -> void:
 
 	var target: Object = _last_aim_result.get("target")
 	var zone: AimSolver.FocusZone = _last_aim_result.get("zone", AimSolver.FocusZone.CENTER)
+	var aim_point: Vector3 = _last_aim_result.get("point", global_position + Vector3.FORWARD)
+	var muzzle_world: Vector3 = global_position + Vector3(0.0, 1.02 if is_crouching else 1.32, 0.0)
+	var shot_dir: Vector3 = (aim_point - muzzle_world).normalized()
+	if shot_dir.length_squared() < 0.001:
+		shot_dir = Vector3.FORWARD
 	if target is TestDummy:
 		var dummy: TestDummy = target as TestDummy
-		var outcome: String = dummy.apply_shot(zone, is_heavy_equipped)
+		var outcome: String = dummy.apply_shot(zone, is_heavy_equipped, shot_dir)
 		if outcome == "KILL":
 			impact_feel.trigger_gun_kill(is_heavy_equipped)
 			_show_toast("HEADSHOT" if zone == AimSolver.FocusZone.HEAD else ("45 KILL" if is_heavy_equipped else "SILENCED KILL"))
@@ -310,7 +316,10 @@ func _try_takedown() -> void:
 	if best_dummy == null:
 		_show_toast("NO TARGET IN RANGE")
 		return
-	if best_dummy.apply_takedown():
+	var fwd: Vector3 = Vector3.FORWARD
+	if _model_root != null:
+		fwd = Vector3(sin(_model_root.rotation.y), 0.0, cos(_model_root.rotation.y))
+	if best_dummy.apply_takedown(fwd):
 		_takedown_lock_timer = 0.9
 		if _animator != null:
 			_animator.play_state("takedown", 0.06, 2.2, true)
@@ -327,6 +336,9 @@ func _try_interact() -> void:
 		var dist: float = global_position.distance_to(puddle_position)
 		if dist < 9.5:
 			if puddle_dummy.trigger_electrocution():
+				var puddle_vfx: PuddleSparkVfx = get_node_or_null(puddle_vfx_path) as PuddleSparkVfx
+				if puddle_vfx != null:
+					puddle_vfx.mark_used()
 				_show_toast("⚡ PUDDLE ELECTROCUTED (ACCIDENT)")
 				if _camera != null:
 					_camera.add_trauma(0.32)

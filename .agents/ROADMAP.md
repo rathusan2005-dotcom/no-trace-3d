@@ -5,6 +5,7 @@
 - [x] Core typed foundations (`TuningConfig`, `GameState`, `NoiseBus`, `AudioManager`, `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`)
 - [x] Install Godot 4.8 locally and open/verify `greybox_vertical_slice.tscn` + add headless unit tests (`tests/run_unit_tests.gd`)
 - [x] Source Mixamo `Swat.fbx` + `Pistol_Handgun Locomotion Pack` + core clips (`12` clips loaded via `MixamoAnimator` w/ X/Z root-motion stripping)
+- [x] Add `MixamoRagdoll` (`PhysicalBoneSimulator3D` w/ 11 limb capsules, directional shot impulse, and auto-settle) + `13.5` diorama ortho camera + `PuddleSparkVfx`
 - [ ] Build `GreyboxVerticalSlice.tscn` (Rule of Three Routes, multi-elevation 1F/2F, 4-Rule Density Pass)
 - [ ] Implement cutaway wall/roof ink-cap shader + fixed angled ortho `Camera3D` + live cross-floor drop-line aiming & Focus `HEAD`/`KNEES` flick
 - [ ] Build `Player.tscn` (cover snap, one silent takedown, dual-caliber `9MM`/`.45`, Dynamic Extraction)
