@@ -89,14 +89,16 @@ roughness = 0.9
 environment = SubResource("Environment_noir")
 
 [node name="OrthoCamera3D" type="Camera3D" parent="." unique_id=1857288831]
-transform = Transform3D(0.7071069, -0.43533826, 0.5572077, 0, 0.78801084, 0.6156614, -0.70710665, -0.4353384, 0.5572079, 14.1, 18.2, 26.6)
+transform = Transform3D(0.7071069, -0.4952512, 0.5047041, 0, 0.7136034, 0.7005499, -0.70710665, -0.4952514, 0.5047043, 12.4, 25.0, 29.2)
 projection = 1
 current = true
-size = 13.5
-near = 0.1
+size = 19.5
+near = -30.0
 far = 140.0
 script = ExtResource("1_cam")
 target_path = NodePath("../Player")
+base_ortho_size = 19.5
+focus_ortho_size = 23.0
 
 [node name="MoonKeyLight" type="DirectionalLight3D" parent="." unique_id=373041087]
 transform = Transform3D(0.8364627, 0.43600872, -0.33200392, 0, 0.6058201, 0.7956016, 0.54802394, -0.66549104, 0.50674593, 0, 0, 0)

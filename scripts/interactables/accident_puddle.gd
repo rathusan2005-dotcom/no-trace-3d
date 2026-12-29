@@ -29,20 +29,26 @@ func _ready() -> void:
 	col.position = Vector3(0.0, 0.35, 0.0)
 	add_child(col)
 
-	# Glossy reflective puddle slab
+	# Organic feathered wet puddle using wet_puddle.gdshader (zero neon rectangle!)
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	var pmesh: BoxMesh = BoxMesh.new()
-	pmesh.size = Vector3(puddle_size.x, 0.03, puddle_size.z)
+	var pmesh: PlaneMesh = PlaneMesh.new()
+	pmesh.size = Vector2(puddle_size.x * 1.15, puddle_size.z * 1.15)
 	mesh_inst.mesh = pmesh
-	mesh_inst.position = Vector3(0.0, 0.015, 0.0)
-	var pmat: StandardMaterial3D = StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.14, 0.56, 0.72, 1.0)
-	pmat.metallic = 0.35
-	pmat.roughness = 0.04
-	pmat.emission_enabled = true
-	pmat.emission = Color(0.12, 0.58, 0.80, 1.0)
-	pmat.emission_energy_multiplier = 0.45
-	mesh_inst.material_override = pmat
+	mesh_inst.position = Vector3(0.0, 0.025, 0.0)
+	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pshader: Shader = load("res://assets/shaders/wet_puddle.gdshader") as Shader
+	if pshader != null:
+		var smat: ShaderMaterial = ShaderMaterial.new()
+		smat.shader = pshader
+		smat.set_shader_parameter("puddle_tint", Color(0.07, 0.22, 0.30, 0.88))
+		smat.set_shader_parameter("ripple_strength", 0.22)
+		mesh_inst.material_override = smat
+	else:
+		var pmat: StandardMaterial3D = StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.06, 0.14, 0.20, 0.85)
+		pmat.roughness = 0.05
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh_inst.material_override = pmat
 	add_child(mesh_inst)
 
 	# Hanging overhead cable + shootable Priority-1 Hazard box (Layer 6)

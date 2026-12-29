@@ -1,18 +1,18 @@
 # Status — No Trace: Second Blood
 
 - **Version:** `v1.0.0 BETA 1` (Godot 4.8, `Forward Plus`, strictly-typed GDScript)
-- **Phase:** **Tier 1 Complete + *No Trace 1* Post-FX Pipeline Ported** — unified `NoirPostFx` shader (`RETRO` `2.4×` default ↔ `CLEAN INK` `1.0×` live `[V]` toggle, depth + normal ink outlines, 4×4 Bayer dithering, Prussian-teal shadow tint + guaranteed shadow floor, 18 FPS film grain, radial vignette, unified Sin City kill flash, `AgX` tonemapping), floating 3D debug labels stripped for crisp native-res HUD prompts, `.45` knockback (`1.26m`), Corner Cover Snap, `4` reusable cluster prefabs, and `53/53` passing headless tests.
+- **Phase:** **Visual Parity Overhaul Complete (NT1 Mission 4 Match)** — exact NT1 camera (`(18,25,18)`, `-44.48°` pitch, `19.5`/`23.0` ortho), crisp orthographic depth silhouettes w/ zero bumpy normal static (`RETRO` `2.6×` ↔ `CLEAN INK` `1.0×`), HDR-bright glowing volumetric cones + East Stairs cool spotlight, true see-through alpha-scissor `chain_link.gdshader` fence w/ steel posts, organic dark feathered `AccidentPuddle`, `36` expanding `RainRipples`, calm matte charcoal `OIS-04`/`BERTH 04`/`SECURE` containers, Ghost cyan ground ring, sleek bordered monospace noir HUD, and `54/54` passing headless tests.
 - **Sibling Reference Archive:** `~/Documents/GitHub/no-trace` (`v3.0.0` Three.js web demo, untouched).
 - **Remote:** `https://github.com/rathusan2005-dotcom/no-trace-second-blood` (`origin/main`)
 - **Carried Over:** Full SFX + BGM MP3 library (`assets/audio/`), 19 CC0 PBR/decal/HDRI texture folders (`assets/textures/`), `GLOSSARY.md`, `docs/adr/0004-*.md`, `docs/spec-mechanics-systems.md`, Mission 4 diorama references, **plus NB3 Tier 1 reference (`docs/references/tier1-vertical-slice-ref.jpg`)**.
 - **Core Scripts & Assets Ready:**
   - Autoloads: `GameState`, `NoiseBus`, `AudioManager` · Tuning: `TuningConfig` (`resources/default_tuning.tres`)
-  - Shaders: `noir_post_fx.gdshader`, `wet_puddle.gdshader`, `volumetric_cone.gdshader`, `sin_city_impact.gdshader`
+  - Shaders: `noir_post_fx.gdshader`, `wet_puddle.gdshader`, `volumetric_cone.gdshader`, `chain_link.gdshader`, `sin_city_impact.gdshader`
   - Clusters (`scenes/clusters/`): `office_pod.tscn`, `guard_desk.tscn`, `cargo_pallet_corner.tscn`, `wall_conduit_strip.tscn`
-  - Systems: `NoirPostFx`, `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`, `DisguiseRules`, `ExtractionRules`, `CutawayController`, `RuntimeNavBaker`, `FloorMaterialApplier`, `DioramaDressPass`, `MixamoAnimator` (`12` clips), `MixamoRagdoll` (`13` `PhysicalBone3D` pin-joint capsules w/ velocity knockback)
+  - Systems: `NoirPostFx`, `RainRipples`, `NoTraceEvaluator`, `AimSolver`, `FocusController`, `ImpactFeel`, `DisguiseRules`, `ExtractionRules`, `CutawayController`, `RuntimeNavBaker`, `FloorMaterialApplier`, `DioramaDressPass`, `MixamoAnimator` (`12` clips), `MixamoRagdoll` (`13` `PhysicalBone3D` pin-joint capsules w/ velocity knockback)
   - Interactables & Gadgets: `RoomLightSwitch`, `AccidentPuddle`, `DisguisePickup`, `ShockTripwire`, `HidingSpot`, `ObjectiveTerminal`, `ExtractionZone`, `LureProjectile`
-  - Live Entities: `Player` (`scenes/player/player.tscn`, `3 HP`, ballistic LOS, cover snap, lures, tripwire, disguise tint, drag/hide, flashlight), `Guard` (`scenes/guards/guard.tscn`), `OrthoFollowCamera` (`13.5` ortho / `15.8` focus), `AimVisuals`, `MinimalHud`
-  - Tests: `tests/run_unit_tests.gd` (`53/53` passing) + `tests/verify_ragdoll_scene.tscn` (`95`-frame knockback physics test passing)
+  - Live Entities: `Player` (`scenes/player/player.tscn`, `3 HP`, cyan ground ring, ballistic LOS, cover snap, lures, tripwire, disguise tint, drag/hide, flashlight), `Guard` (`scenes/guards/guard.tscn`), `OrthoFollowCamera` (`19.5` ortho / `23.0` focus, `(18,25,18)`), `AimVisuals`, `MinimalHud`
+  - Tests: `tests/run_unit_tests.gd` (`54/54` passing) + `tests/verify_ragdoll_scene.tscn` (`95`-frame knockback physics test passing)
 - **Locked Tier 1 Choices:**
   - **Accident Kill:** **Electrocuted Puddle** (blue electric arcs → x-ray skeleton flash → blackened smoking ragdoll; `is_accident = true`)
   - **Trap Gadget:** **Shock Tripwire** (doorframe silent KO)

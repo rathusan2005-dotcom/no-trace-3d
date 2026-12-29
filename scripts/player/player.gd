@@ -95,6 +95,23 @@ func _ready() -> void:
 	_muzzle_light.omni_range = 6.0
 	add_child(_muzzle_light)
 
+	# Crisp subtle cyan ground ring under Ghost so silhouette pops in dark Prussian shadows (NT1 parity)
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.43
+	torus.outer_radius = 0.50
+	torus.rings = 20
+	torus.ring_segments = 6
+	ring.mesh = torus
+	ring.position = Vector3(0.0, 0.05, 0.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rmat: StandardMaterial3D = StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(0.28, 0.90, 1.0, 0.85)
+	ring.material_override = rmat
+	add_child(ring)
+
 	_push_hud()
 
 

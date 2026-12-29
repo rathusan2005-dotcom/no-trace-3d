@@ -724,12 +724,12 @@ func _draw_vision_cone() -> void:
 	_vision_mesh.clear_surfaces()
 	var range_d: float = 6.8 if _in_dark_room else sight_range
 	var other_floor: bool = _is_other_floor()
-	var alpha_mult: float = 0.38 if other_floor else 1.0
-	var col: Color = Color(0.26, 0.78, 0.96, 0.14 * alpha_mult)
+	var alpha_mult: float = 0.35 if other_floor else 1.0
+	var col: Color = Color(0.26, 0.82, 0.98, 0.22 * alpha_mult)
 	if state == State.ALERT:
-		col = Color(1.0, 0.22, 0.18, 0.22 * alpha_mult)
+		col = Color(1.0, 0.22, 0.18, 0.30 * alpha_mult)
 	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
-		col = Color(1.0, 0.74, 0.22, 0.19 * alpha_mult)
+		col = Color(1.0, 0.74, 0.22, 0.26 * alpha_mult)
 	_vision_mat.albedo_color = col
 
 	var fwd: Vector3 = _get_facing_forward()

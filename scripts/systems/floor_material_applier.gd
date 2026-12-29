@@ -1,25 +1,26 @@
 class_name FloorMaterialApplier
 extends Node
 
-## Applies carried-over CC0 ambientCG PBR textures with triplanar world-space UVs
-## to greybox CSG nodes so 1F asphalt, 1F concrete breaker room, 2F metallic grating,
-## 2F cyan slate security office, and corrugated containers read effortlessly at a glance.
+## Applies calm, matte, cohesive CC0 textures matching No Trace 1 Mission 4's aesthetic:
+## - No noisy high-frequency normal maps (prevents sparkling static under pixelation)
+## - Deep matte charcoal OIS containers (zero shiny metallic glare)
+## - Dark Prussian-charcoal asphalt & calm warm concrete interior
 
 const MATERIAL_MAP: Array[Dictionary] = [
 	{
 		"nodes": ["../NavigationRegion3D/YardFloor_1F"],
 		"dir": "res://assets/textures/asphalt",
-		"scale": Vector3(0.32, 0.32, 0.32),
-		"tint": Color(0.75, 0.80, 0.86, 1.0),
-		"roughness_scale": 0.90,
-		"metallic": 0.05,
+		"scale": Vector3(0.28, 0.28, 0.28),
+		"tint": Color(0.46, 0.56, 0.66, 1.0),
+		"roughness": 0.90,
+		"metallic": 0.02,
 	},
 	{
 		"nodes": ["../NavigationRegion3D/Breaker_Floor"],
 		"dir": "res://assets/textures/concrete",
-		"scale": Vector3(0.45, 0.45, 0.45),
-		"tint": Color(0.88, 0.80, 0.68, 1.0),
-		"roughness_scale": 1.0,
+		"scale": Vector3(0.38, 0.38, 0.38),
+		"tint": Color(0.58, 0.50, 0.40, 1.0),
+		"roughness": 0.92,
 		"metallic": 0.0,
 	},
 	{
@@ -29,18 +30,18 @@ const MATERIAL_MAP: Array[Dictionary] = [
 			"../NavigationRegion3D/Landing_2F",
 		],
 		"dir": "res://assets/textures/grating",
-		"scale": Vector3(0.95, 0.95, 0.95),
-		"tint": Color(0.88, 0.94, 1.0, 1.0),
-		"roughness_scale": 0.72,
-		"metallic": 0.62,
+		"scale": Vector3(0.85, 0.85, 0.85),
+		"tint": Color(0.56, 0.66, 0.76, 1.0),
+		"roughness": 0.68,
+		"metallic": 0.32,
 	},
 	{
 		"nodes": ["../NavigationRegion3D/SecurityFloor_2F"],
 		"dir": "res://assets/textures/marble-slate",
-		"scale": Vector3(0.42, 0.42, 0.42),
-		"tint": Color(0.56, 0.76, 0.88, 1.0),
-		"roughness_scale": 0.65,
-		"metallic": 0.15,
+		"scale": Vector3(0.35, 0.35, 0.35),
+		"tint": Color(0.40, 0.58, 0.70, 1.0),
+		"roughness": 0.78,
+		"metallic": 0.06,
 	},
 	{
 		"nodes": [
@@ -48,29 +49,29 @@ const MATERIAL_MAP: Array[Dictionary] = [
 			"../NavigationRegion3D/ContainerNorth",
 		],
 		"dir": "res://assets/textures/corrugated-steel",
-		"scale": Vector3(0.55, 0.55, 0.55),
-		"tint": Color(0.55, 0.64, 0.74, 1.0),
-		"roughness_scale": 0.85,
-		"metallic": 0.35,
+		"scale": Vector3(0.45, 0.45, 0.45),
+		"tint": Color(0.20, 0.24, 0.29, 1.0),
+		"roughness": 0.92,
+		"metallic": 0.08,
 	},
 	{
 		"nodes": ["../NavigationRegion3D/ContainerEast"],
 		"dir": "res://assets/textures/corrugated-rust",
-		"scale": Vector3(0.55, 0.55, 0.55),
-		"tint": Color(0.85, 0.68, 0.60, 1.0),
-		"roughness_scale": 0.90,
-		"metallic": 0.25,
+		"scale": Vector3(0.45, 0.45, 0.45),
+		"tint": Color(0.34, 0.21, 0.18, 1.0),
+		"roughness": 0.93,
+		"metallic": 0.05,
 	},
 ]
 
 
 func _ready() -> void:
 	for entry: Dictionary in MATERIAL_MAP:
-		var mat: StandardMaterial3D = _build_pbr_material(
+		var mat: StandardMaterial3D = _build_calm_material(
 			str(entry["dir"]),
 			entry["scale"],
 			entry["tint"],
-			float(entry["roughness_scale"]),
+			float(entry["roughness"]),
 			float(entry["metallic"])
 		)
 		if mat == null:
@@ -81,11 +82,11 @@ func _ready() -> void:
 				(node as CSGBox3D).material = mat
 
 
-func _build_pbr_material(
+func _build_calm_material(
 	tex_dir: String,
 	uv_scale: Vector3,
 	tint: Color,
-	rough_scale: float,
+	rough: float,
 	metal: float
 ) -> StandardMaterial3D:
 	var color_path: String = "%s/color.jpg" % tex_dir
@@ -96,19 +97,10 @@ func _build_pbr_material(
 	mat.albedo_texture = load(color_path) as Texture2D
 	mat.albedo_color = tint
 	mat.metallic = metal
-	mat.roughness = rough_scale
+	mat.roughness = rough
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = true
 	mat.uv1_scale = uv_scale
-
-	var normal_path: String = "%s/normal.jpg" % tex_dir
-	if ResourceLoader.exists(normal_path):
-		mat.normal_enabled = true
-		mat.normal_texture = load(normal_path) as Texture2D
-		mat.normal_scale = 0.85
-
-	var rough_path: String = "%s/roughness.jpg" % tex_dir
-	if ResourceLoader.exists(rough_path):
-		mat.roughness_texture = load(rough_path) as Texture2D
-
+	# Intentionally skip noisy high-frequency normal maps for crisp, calm NT1 silhouettes.
 	return mat

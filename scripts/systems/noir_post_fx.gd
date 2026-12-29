@@ -15,16 +15,16 @@ enum VisualMode {
 const MODE_CONFIGS: Dictionary = {
 	VisualMode.RETRO: {
 		"label": "RETRO",
-		"pixel_size": 2.4,
-		"normal_edge": 0.34,
-		"depth_edge": 0.44,
+		"pixel_size": 2.6,
+		"normal_edge": 0.16,
+		"depth_edge": 0.58,
 		"dither": 0.50,
 	},
 	VisualMode.CLEAN_INK: {
 		"label": "CLEAN INK",
 		"pixel_size": 1.0,
-		"normal_edge": 0.36,
-		"depth_edge": 0.50,
+		"normal_edge": 0.20,
+		"depth_edge": 0.62,
 		"dither": 0.18,
 	},
 }

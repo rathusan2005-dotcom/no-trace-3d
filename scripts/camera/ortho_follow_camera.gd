@@ -5,9 +5,9 @@ extends Camera3D
 ## Focus zoom-out, and decaying trauma shake.
 
 @export var target_path: NodePath
-@export var base_offset: Vector3 = Vector3(15.602, 18.239, 15.602)
-@export var base_ortho_size: float = 13.5
-@export var focus_ortho_size: float = 15.8
+@export var base_offset: Vector3 = Vector3(18.0, 25.0, 18.0)
+@export var base_ortho_size: float = 19.5
+@export var focus_ortho_size: float = 23.0
 @export var follow_smooth: float = 7.5
 @export var aim_look_ahead_max: float = 1.8
 
@@ -76,6 +76,7 @@ func _process(delta: float) -> void:
 	var desired_pos: Vector3 = _target.global_position + base_offset + _aim_offset * (0.45 + 0.35 * _focus_blend)
 	var alpha: float = 1.0 - exp(-follow_smooth * unscaled_dt)
 	global_position = global_position.lerp(desired_pos, alpha)
+	look_at(global_position - base_offset, Vector3.UP)
 
 	var shake: float = _trauma * _trauma
 	h_offset = _rng.randf_range(-1.0, 1.0) * shake * 0.42

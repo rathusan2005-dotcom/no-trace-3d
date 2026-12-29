@@ -2,28 +2,30 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled;
 
 // Unified No Trace 1 -> Godot 4.8 Noir Post-Processing Pipeline:
-// - Pixelation (RETRO 2.4x <-> CLEAN INK 1.0x via [V])
-// - Screen-space depth + normal silhouette ink outlines (works w/ orthographic projection)
+// - Pixelation (RETRO 2.6x <-> CLEAN INK 1.0x via [V])
+// - Crisp orthographic depth silhouette ink outlines (dark ink borders on every object)
+// - Calm 90-degree geometric normal crease highlights (zero bumpy PBR texture static!)
 // - Amber-orange x Prussian-teal split toning + guaranteed non-black shadow floor
 // - 4x4 Bayer ordered dithering gated to mid-tone light transitions
 // - 18 FPS pixel-snapped film grain & radial noir vignette
-// - Unified Sin City kill impact frame (stark ink B&W + blazing crimson isolation)
+// - HDR-preserving additive bloom / volumetric streetlamp cone pass-through
+// - Unified Sin City kill impact frame
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 
-uniform float u_pixel_size : hint_range(1.0, 6.0) = 2.4;
-uniform float u_normal_edge_strength : hint_range(0.0, 1.0) = 0.34;
-uniform float u_depth_edge_strength : hint_range(0.0, 1.0) = 0.44;
+uniform float u_pixel_size : hint_range(1.0, 6.0) = 2.6;
+uniform float u_normal_edge_strength : hint_range(0.0, 1.0) = 0.16;
+uniform float u_depth_edge_strength : hint_range(0.0, 1.0) = 0.58;
 uniform float u_retro_dither : hint_range(0.0, 1.0) = 0.50;
 uniform float u_color_steps = 28.0;
-uniform float u_contrast = 1.08;
-uniform float u_saturation = 1.18;
-uniform float u_grain_strength = 0.011;
-uniform float u_vignette_strength = 0.28;
-uniform vec3 u_shadow_tint = vec3(0.80, 0.96, 1.10);
-uniform vec3 u_shadow_floor = vec3(0.012, 0.022, 0.036);
+uniform float u_contrast = 1.09;
+uniform float u_saturation = 1.20;
+uniform float u_grain_strength = 0.0095;
+uniform float u_vignette_strength = 0.27;
+uniform vec3 u_shadow_tint = vec3(0.78, 0.96, 1.12);
+uniform vec3 u_shadow_floor = vec3(0.011, 0.022, 0.036);
 uniform float u_impact_sin_city : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
@@ -75,60 +77,61 @@ void fragment() {
 	vec3 hdr_excess = max(hdr_col - vec3(1.0), vec3(0.0));
 	vec3 base_lin = clamp(hdr_col, vec3(0.0), vec3(1.0));
 
-	// Sample 4-neighbor depth & normal for RenderPixelatedPass-style ink outlines
+	// 4-neighbor orthographic depth silhouettes (crisp dark ink borders on every solid object)
 	float d_c = linear_depth(snapped_uv, INV_PROJECTION_MATRIX);
 	float d_r = linear_depth(clamp(snapped_uv + vec2(step_uv.x, 0.0), 0.0, 1.0), INV_PROJECTION_MATRIX);
 	float d_l = linear_depth(clamp(snapped_uv - vec2(step_uv.x, 0.0), 0.0, 1.0), INV_PROJECTION_MATRIX);
 	float d_u = linear_depth(clamp(snapped_uv + vec2(0.0, step_uv.y), 0.0, 1.0), INV_PROJECTION_MATRIX);
 	float d_d = linear_depth(clamp(snapped_uv - vec2(0.0, step_uv.y), 0.0, 1.0), INV_PROJECTION_MATRIX);
 
-	float depth_diff = 0.0;
-	depth_diff += clamp((d_r - d_c) - 0.14, 0.0, 1.0);
-	depth_diff += clamp((d_l - d_c) - 0.14, 0.0, 1.0);
-	depth_diff += clamp((d_u - d_c) - 0.14, 0.0, 1.0);
-	depth_diff += clamp((d_d - d_c) - 0.14, 0.0, 1.0);
-	float depth_edge = smoothstep(0.18, 0.85, depth_diff) * u_depth_edge_strength;
+	float depth_diff = (
+		max(0.0, d_r - d_c) +
+		max(0.0, d_l - d_c) +
+		max(0.0, d_u - d_c) +
+		max(0.0, d_d - d_c)
+	);
+	float depth_edge = smoothstep(0.09, 0.55, depth_diff) * u_depth_edge_strength;
 
+	// Calm normal crease detection gated high so only true 90-deg edges highlight (no noisy static!)
 	vec3 n_c = normalize(texture(normal_tex, snapped_uv).xyz * 2.0 - 1.0);
 	vec3 n_r = normalize(texture(normal_tex, clamp(snapped_uv + vec2(step_uv.x, 0.0), 0.0, 1.0)).xyz * 2.0 - 1.0);
 	vec3 n_l = normalize(texture(normal_tex, clamp(snapped_uv - vec2(step_uv.x, 0.0), 0.0, 1.0)).xyz * 2.0 - 1.0);
 	vec3 n_u = normalize(texture(normal_tex, clamp(snapped_uv + vec2(0.0, step_uv.y), 0.0, 1.0)).xyz * 2.0 - 1.0);
 	vec3 n_d = normalize(texture(normal_tex, clamp(snapped_uv - vec2(0.0, step_uv.y), 0.0, 1.0)).xyz * 2.0 - 1.0);
 
-	float n_diff = 0.0;
-	n_diff += length(n_c - n_r);
-	n_diff += length(n_c - n_l);
-	n_diff += length(n_c - n_u);
-	n_diff += length(n_c - n_d);
-	float normal_edge = smoothstep(0.45, 1.35, n_diff) * u_normal_edge_strength;
+	float n_diff = max(
+		max(length(n_c - n_r), length(n_c - n_l)),
+		max(length(n_c - n_u), length(n_c - n_d))
+	);
+	float normal_edge = smoothstep(0.72, 1.38, n_diff) * u_normal_edge_strength;
 
-	// Grade in perceptual gamma space so shadow floor & dithering match Three.js NoirGradeShader
+	// Grade in perceptual gamma space to match Three.js NoirGradeShader
 	vec3 col = pow(max(base_lin, vec3(0.0)), vec3(1.0 / 2.2));
 
-	// Apply subtle rim highlight on convex normal creases and deep ink on depth silhouettes
-	col *= (1.0 - depth_edge * 0.88);
-	col = col + vec3(0.08, 0.11, 0.14) * normal_edge * (1.0 - depth_edge);
+	// Dark ink silhouettes + crisp bevel rim highlight
+	col *= (1.0 - depth_edge * 0.90);
+	col += vec3(0.11, 0.14, 0.18) * normal_edge * (1.0 - depth_edge * 0.6);
 
-	// Scene contrast & saturation
+	// Contrast & saturation lift
 	col = max(vec3(0.0), (col - 0.14) * u_contrast + 0.14);
 	float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 	col = max(vec3(0.0), mix(vec3(luma), col, u_saturation));
 
 	// Guaranteed Prussian-slate shadow floor (zero crushed black voids)
-	float toe_mask = 1.0 - smoothstep(0.0, 0.24, luma);
-	col = col + u_shadow_floor * toe_mask * 2.4;
+	float toe_mask = 1.0 - smoothstep(0.0, 0.26, luma);
+	col = col + u_shadow_floor * toe_mask * 2.6;
 
-	// Deep cool Prussian-teal shadow tint
-	float shadow_mask = clamp(1.0 - smoothstep(0.02, 0.42, luma), 0.0, 1.0);
-	col *= mix(vec3(1.0), u_shadow_tint, shadow_mask * 0.65);
+	// Cool Prussian-teal shadow tint
+	float shadow_mask = clamp(1.0 - smoothstep(0.02, 0.44, luma), 0.0, 1.0);
+	col *= mix(vec3(1.0), u_shadow_tint, shadow_mask * 0.68);
 
-	// 4x4 Bayer ordered dithering gated to lit transitions
+	// 4x4 Bayer ordered dithering gated cleanly to lit falloff transitions
 	ivec2 px = ivec2(floor(SCREEN_UV * grid));
 	float bayer = bayer4x4(px) - 0.5;
 	float steps = max(8.0, u_color_steps);
-	float dither_gate = smoothstep(0.04, 0.20, luma);
+	float dither_gate = smoothstep(0.05, 0.22, luma);
 	vec3 quantized = floor(max(vec3(0.0), col) * steps + bayer * u_retro_dither * dither_gate + 0.5) / steps;
-	col = mix(col, quantized, 0.42 * u_retro_dither * dither_gate);
+	col = mix(col, quantized, 0.36 * u_retro_dither * dither_gate);
 
 	// 18 FPS pixel-snapped film grain
 	float grain_frame = floor(TIME * 18.0);
@@ -153,6 +156,6 @@ void fragment() {
 	float vig = 1.0 - smoothstep(0.56, 1.12, dist) * u_vignette_strength;
 	col *= vig;
 
-	// Return to linear HDR space (keeping bloom energy above 1.0 intact)
-	ALBEDO = pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(2.2)) + hdr_excess * 0.85;
+	// Return to linear HDR space while preserving full additive light cone / bulb bloom
+	ALBEDO = pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(2.2)) + hdr_excess;
 }

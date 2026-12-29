@@ -58,29 +58,27 @@ func _setup_sky_reflections() -> void:
 
 
 func _dress_perimeter_and_gate() -> void:
+	var cl_shader: Shader = load("res://assets/shaders/chain_link.gdshader") as Shader
 	var cl_color: String = "res://assets/textures/chain-link/color.jpg"
 	var cl_alpha: String = "res://assets/textures/chain-link/opacity.png"
-	if ResourceLoader.exists(cl_color):
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_texture = load(cl_color) as Texture2D
-		mat.albedo_color = Color(0.56, 0.64, 0.72, 1.0)
-		mat.metallic = 0.65
-		mat.roughness = 0.42
-		mat.uv1_triplanar = true
-		mat.uv1_world_triplanar = true
-		mat.uv1_scale = Vector3(1.4, 1.4, 1.4)
-		if ResourceLoader.exists(cl_alpha):
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			mat.alpha_scissor_threshold = 0.45
-			# Alpha texture fallback keeps chain-link readable on CSG faces
-			mat.metallic_specular = 0.8
+	if cl_shader != null and ResourceLoader.exists(cl_color) and ResourceLoader.exists(cl_alpha):
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = cl_shader
+		mat.set_shader_parameter("albedo_tex", load(cl_color) as Texture2D)
+		mat.set_shader_parameter("opacity_tex", load(cl_alpha) as Texture2D)
+		mat.set_shader_parameter("tint", Color(0.56, 0.66, 0.76, 1.0))
+		mat.set_shader_parameter("uv_scale", Vector2(2.2, 1.3))
 		for fence_name: String in ["GateFence_SW", "GateFence_SE"]:
 			var f: CSGBox3D = get_node_or_null("../NavigationRegion3D/" + fence_name) as CSGBox3D
 			if f != null:
 				f.material = mat
-				# Top steel rail + razor coil strip
-				_add_box(Vector3(f.position.x, 2.74, f.position.z), Vector3(f.size.x, 0.08, 0.34), Color(0.28, 0.32, 0.36, 1.0), 0.7, 0.42)
-				_add_box(Vector3(f.position.x, 2.94, f.position.z), Vector3(f.size.x, 0.22, 0.22), Color(0.45, 0.50, 0.56, 1.0), 0.75, 0.35)
+				# Steel fence posts every 2.8m + top rail + barbed wire strip
+				var posts: int = maxi(2, int(f.size.x / 2.8))
+				for pi: int in posts + 1:
+					var px: float = (f.position.x - f.size.x * 0.5) + (f.size.x * float(pi) / float(posts))
+					_add_box(Vector3(px, 1.45, f.position.z), Vector3(0.11, 2.9, 0.11), Color(0.20, 0.24, 0.28, 1.0), 0.75, 0.45)
+				_add_box(Vector3(f.position.x, 2.74, f.position.z), Vector3(f.size.x, 0.08, 0.14), Color(0.26, 0.30, 0.36, 1.0), 0.75, 0.40)
+				_add_box(Vector3(f.position.x, 2.96, f.position.z), Vector3(f.size.x, 0.10, 0.10), Color(0.46, 0.54, 0.62, 1.0), 0.78, 0.35)
 
 	# Striped gate barrier arm next to GuardBooth
 	var arm_base: Vector3 = Vector3(3.0, 1.15, 8.95)
@@ -138,37 +136,47 @@ func _add_streetlamps_and_cones() -> void:
 
 	var bulb_mat: StandardMaterial3D = StandardMaterial3D.new()
 	bulb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bulb_mat.albedo_color = Color(1.0, 0.76, 0.36, 1.0)
+	bulb_mat.albedo_color = Color(3.2, 2.7, 1.65, 1.0)
 
 	for lp: Array in [
-		[Vector3(-2.6, 0.0, 8.2), Color(1.0, 0.64, 0.24, 1.0)],
-		[Vector3(-5.8, 0.0, 1.8), Color(1.0, 0.60, 0.22, 1.0)],
-		[Vector3(10.8, 0.0, 5.4), Color(0.70, 0.88, 1.0, 1.0)],
+		[Vector3(-2.6, 0.0, 8.2), Color(1.0, 0.58, 0.22, 1.0)],
+		[Vector3(-5.8, 0.0, 1.8), Color(1.0, 0.56, 0.20, 1.0)],
+		[Vector3(10.8, 0.0, 5.4), Color(0.76, 0.92, 1.0, 1.0)],
 	]:
 		var base: Vector3 = lp[0]
 		var col: Color = lp[1]
 		_add_box_mat(base + Vector3(0.0, 2.9, 0.0), Vector3(0.14, 5.8, 0.14), pole_mat)
 		_add_box_mat(base + Vector3(0.55, 5.75, 0.0), Vector3(1.2, 0.12, 0.18), pole_mat)
-		_add_box_mat(base + Vector3(1.05, 5.66, 0.0), Vector3(0.32, 0.08, 0.26), bulb_mat)
+		_add_box_mat(base + Vector3(1.05, 5.66, 0.0), Vector3(0.36, 0.10, 0.28), bulb_mat)
 
 		if cone_shader != null:
 			var cone_mesh: CylinderMesh = CylinderMesh.new()
-			cone_mesh.top_radius = 0.18
-			cone_mesh.bottom_radius = 3.2
+			cone_mesh.top_radius = 0.20
+			cone_mesh.bottom_radius = 3.5
 			cone_mesh.height = 5.6
-			cone_mesh.radial_segments = 20
+			cone_mesh.radial_segments = 24
 			cone_mesh.cap_top = false
 			cone_mesh.cap_bottom = false
 			var cmat: ShaderMaterial = ShaderMaterial.new()
 			cmat.shader = cone_shader
 			cmat.set_shader_parameter("cone_color", col)
-			cmat.set_shader_parameter("intensity", 0.14)
+			cmat.set_shader_parameter("intensity", 0.56)
 			var ci: MeshInstance3D = MeshInstance3D.new()
 			ci.mesh = cone_mesh
 			ci.material_override = cmat
 			ci.position = base + Vector3(1.05, 2.84, 0.0)
 			ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(ci)
+
+	# Cool white security spotlight on East Stairs lamp pole (matches NT1 warm x cool contrast)
+	var cool_spot: SpotLight3D = SpotLight3D.new()
+	cool_spot.position = Vector3(11.85, 5.6, 5.4)
+	cool_spot.rotation = Vector3(-1.35, 0.35, 0.0)
+	cool_spot.light_color = Color(0.76, 0.90, 1.0, 1.0)
+	cool_spot.light_energy = 11.0
+	cool_spot.spot_range = 16.0
+	cool_spot.spot_angle = 46.0
+	add_child(cool_spot)
 
 
 func _add_rain_puddles_and_weather() -> void:
@@ -191,6 +199,11 @@ func _add_rain_puddles_and_weather() -> void:
 			mi.position = pos
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+
+	# Expanding circular raindrop ripple rings across wet exterior asphalt (NT1 atmosphere!)
+	var ripples: RainRipples = RainRipples.new()
+	ripples.name = "RainRipples"
+	add_child(ripples)
 
 	# Slanted noir rain streaks
 	var rain: GPUParticles3D = GPUParticles3D.new()
@@ -235,10 +248,12 @@ func _add_stenciled_markings() -> void:
 	_add_floor_stencil("BERTH 04", Vector3(2.8, 0.03, 1.6), Color(0.95, 0.76, 0.22, 0.72), 46)
 	_add_floor_stencil("SECURE", Vector3(6.8, 0.03, 6.9), Color(0.95, 0.74, 0.18, 0.68), 34)
 
-	# Crisp OIS-04 container side stencils
-	_add_wall_stencil("OIS-04", Vector3(-4.2, 1.55, 5.03), 0.0, Color(0.92, 0.95, 0.98, 0.85))
-	_add_wall_stencil("OIS-04", Vector3(5.4, 1.55, 4.23), 0.0, Color(0.95, 0.90, 0.82, 0.82))
-	_add_wall_stencil("BERTH 04", Vector3(2.63, 1.55, -0.4), PI * 0.5, Color(0.92, 0.95, 0.98, 0.82))
+	# Crisp camera-facing OIS-04 / BERTH 04 / SECURE container stencils
+	_add_wall_stencil("OIS-04", Vector3(-4.2, 1.55, 5.03), 0.0, Color(0.92, 0.96, 1.0, 0.90))
+	_add_wall_stencil("OIS-04", Vector3(-1.47, 1.55, 3.8), PI * 0.5, Color(0.92, 0.96, 1.0, 0.88))
+	_add_wall_stencil("OIS-04", Vector3(5.4, 1.55, 4.23), 0.0, Color(0.96, 0.92, 0.86, 0.88))
+	_add_wall_stencil("SECURE", Vector3(8.03, 1.55, 3.0), PI * 0.5, Color(0.96, 0.92, 0.86, 0.86))
+	_add_wall_stencil("BERTH 04", Vector3(2.63, 1.55, -0.4), PI * 0.5, Color(0.92, 0.96, 1.0, 0.88))
 
 	# Hazard stripe pad under container yard bay
 	var stripe_path: String = "res://assets/textures/decals/road-lines/stripes-color.jpg"
