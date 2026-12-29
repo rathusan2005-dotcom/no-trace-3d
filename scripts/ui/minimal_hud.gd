@@ -15,6 +15,8 @@ var _kit_label: Label
 var _weapon_label: Label
 var _lock_label: Label
 var _focus_bar: ProgressBar
+var _sin_city_rect: ColorRect
+var _sin_city_mat: ShaderMaterial
 var _end_panel: PanelContainer
 var _end_title: Label
 var _end_details: Label
@@ -29,6 +31,18 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	# Fullscreen Sin City kill impact post-FX overlay behind HUD text
+	var fx_shader: Shader = load("res://assets/shaders/sin_city_impact.gdshader") as Shader
+	if fx_shader != null:
+		_sin_city_mat = ShaderMaterial.new()
+		_sin_city_mat.shader = fx_shader
+		_sin_city_mat.set_shader_parameter("intensity", 0.0)
+		_sin_city_rect = ColorRect.new()
+		_sin_city_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_sin_city_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sin_city_rect.material = _sin_city_mat
+		add_child(_sin_city_rect)
+
 	var top_left: VBoxContainer = VBoxContainer.new()
 	top_left.position = Vector2(24, 18)
 	add_child(top_left)
@@ -176,8 +190,12 @@ func _on_hud_updated(state: Dictionary) -> void:
 	_weapon_label.text = weapon if weapon in ["HOLSTERED", "TRAP MODE"] else "%s  [%d]" % [weapon, ammo]
 	_lock_label.text = str(state["lock_text"])
 	_context_label.text = str(state["context"])
+	if bool(state.get("in_cover", false)) and _context_label.text.is_empty():
+		_context_label.text = "IN COVER — PEEK READY"
 	_toast_label.text = str(state["toast"])
 	_focus_bar.value = float(state["focus"]) * 100.0
+	if _sin_city_mat != null:
+		_sin_city_mat.set_shader_parameter("intensity", float(state.get("sin_city", 0.0)))
 
 	if bool(state["complete"]):
 		_end_panel.visible = true

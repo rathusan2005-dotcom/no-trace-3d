@@ -14,7 +14,7 @@
 - [x] Build `AccidentHazard.tscn`: **Electrocuted Puddle** (shoot cable or `[E]`, blue arcs → x-ray skeleton flash → blackened smoking ragdoll)
 - [x] Build `DisguisePickup.tscn` + `Enforcer` white-dot suspicion rule
 - [x] Build `TrapGadget.tscn`: **Shock Tripwire** (doorframe silent KO)
-- [ ] Playtest & tune Tier 1 greybox feel, then do the Mission 4 / NB3 visual pass (`scenes/clusters/` prefabs, volumetric light cones, puddle roughness masks, stenciled markings)
+- [x] Playtest & tune Tier 1 combat feel (`.45` velocity knockback, Sin City impact shader, Corner Cover Snap) + Mission 4 / NB3 visual pass (`scenes/clusters/` prefabs, volumetric light cones, animated rain-ripple puddles, black-capped cutaways, chain-link gate, stenciled markings, noir rain)
 
 ## Tier 2 — Alpha Expansion *(After Tier 1 Feels Great)*
 - [ ] Pre-Mission Planning Board (CAD blueprint overlay, entry point, dead-drop, limited attachments)

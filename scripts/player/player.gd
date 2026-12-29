@@ -39,6 +39,9 @@ var _flashlight: SpotLight3D
 var _muzzle_timer: float = 0.0
 var _takedown_lock_timer: float = 0.0
 var _focus_active: bool = false
+var _sin_city_strength: float = 0.0
+var in_cover: bool = false
+var cover_normal: Vector3 = Vector3.ZERO
 var _last_aim_result: Dictionary = {}
 var _shot_blocked: bool = false
 var _shot_hit_point: Vector3 = Vector3.ZERO
@@ -166,6 +169,7 @@ func _physics_process(delta: float) -> void:
 
 	var impact_state: Dictionary = impact_feel.update(unscaled_dt)
 	var sim_scale: float = float(impact_state["sim_scale"])
+	_sin_city_strength = float(impact_state["sin_city"])
 
 	var want_focus: bool = Input.is_action_pressed("focus") and not is_downed and not GameState.infiltration_complete
 	var focus_state: Dictionary = focus_ctrl.update(want_focus, _any_guard_alert(), unscaled_dt)
@@ -194,6 +198,7 @@ func _physics_process(delta: float) -> void:
 
 	if not is_downed and not GameState.infiltration_complete:
 		_update_movement(unscaled_dt)
+		_update_cover_snap()
 		_update_dragged_body()
 		_update_aim_and_rotation(unscaled_dt)
 		_update_animation()
@@ -272,6 +277,43 @@ func _update_dragged_body() -> void:
 	_dragged_guard.set_dragged(true, anchor)
 
 
+func _update_cover_snap() -> void:
+	in_cover = false
+	cover_normal = Vector3.ZERO
+	if not is_crouching or is_dragging_body():
+		return
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var origin: Vector3 = global_position + Vector3(0.0, 0.65, 0.0)
+	var best_dist: float = 0.72
+	for dir: Vector3 in [
+		Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT,
+		Vector3(1, 0, 1).normalized(), Vector3(-1, 0, 1).normalized(),
+		Vector3(1, 0, -1).normalized(), Vector3(-1, 0, -1).normalized(),
+	]:
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + dir * best_dist, 1 | (1 << 6))
+		var hit: Dictionary = space.intersect_ray(q)
+		if not hit.is_empty():
+			var d: float = origin.distance_to(hit["position"])
+			if d < best_dist:
+				best_dist = d
+				in_cover = true
+				cover_normal = (hit["normal"] as Vector3)
+				cover_normal.y = 0.0
+				cover_normal = cover_normal.normalized()
+
+
+func _compute_muzzle_world(aim_point: Vector3) -> Vector3:
+	var base: Vector3 = global_position + Vector3(0.0, 0.88 if is_crouching else 1.38, 0.0) + _get_facing_forward() * 0.48
+	# Subtle lateral corner-peek lean when crouched in cover so Ghost fires around edges cleanly.
+	if in_cover and cover_normal.length_squared() > 0.1:
+		var tangent: Vector3 = Vector3(-cover_normal.z, 0.0, cover_normal.x)
+		var to_aim: Vector3 = aim_point - global_position
+		var side_sign: float = 1.0 if to_aim.dot(tangent) >= 0.0 else -1.0
+		base += tangent * (0.28 * side_sign)
+		base.y = maxf(base.y, global_position.y + 1.06)
+	return base
+
+
 func _update_aim_and_rotation(dt: float) -> void:
 	if _camera == null:
 		return
@@ -312,7 +354,7 @@ func _update_aim_and_rotation(dt: float) -> void:
 			_shot_blocked = false
 			_aim_visuals.hide_laser()
 		else:
-			var muzzle_world: Vector3 = global_position + Vector3(0.0, 0.88 if is_crouching else 1.38, 0.0) + _get_facing_forward() * 0.48
+			var muzzle_world: Vector3 = _compute_muzzle_world(aim_point)
 			var los: Dictionary = _check_ballistic_los(muzzle_world, aim_point)
 			_shot_blocked = bool(los["blocked"])
 			_shot_hit_point = los["hit_point"]
@@ -394,7 +436,7 @@ func _try_fire() -> void:
 	var target: Object = _last_aim_result.get("target")
 	var zone: AimSolver.FocusZone = _last_aim_result.get("zone", AimSolver.FocusZone.CENTER)
 	var aim_point: Vector3 = _last_aim_result.get("point", global_position + Vector3.FORWARD)
-	var muzzle_world: Vector3 = global_position + Vector3(0.0, 0.88 if is_crouching else 1.38, 0.0) + _get_facing_forward() * 0.48
+	var muzzle_world: Vector3 = _compute_muzzle_world(aim_point)
 	var shot_dir: Vector3 = (aim_point - muzzle_world).normalized()
 	if shot_dir.length_squared() < 0.001:
 		shot_dir = Vector3.FORWARD
@@ -660,6 +702,8 @@ func _push_hud() -> void:
 		"weapon": "TRAP MODE" if trap_mode else ("HOLSTERED" if is_holstered else (".45 HEAVY" if is_heavy_equipped else "9MM SILENCED")),
 		"ammo": ammo_45 if is_heavy_equipped else ammo_9mm,
 		"focus": focus_ctrl.concentration,
+		"sin_city": _sin_city_strength,
+		"in_cover": in_cover,
 		"lock_text": lock_text,
 		"context": _get_context_prompt(),
 		"toast": _status_toast,

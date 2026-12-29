@@ -418,7 +418,7 @@ func _tick_electrocution(delta: float) -> void:
 		collision_layer = 0
 		collision_mask = 0
 		if _ragdoll != null:
-			_ragdoll.activate(Vector3(0.0, -0.2, 0.25), 2.5, AimSolver.FocusZone.CENTER)
+			_ragdoll.activate(Vector3(0.0, -0.15, 0.2), 0.65, AimSolver.FocusZone.CENTER)
 		_status_label.text = "ACCIDENT KILL · NO TRACE OK"
 		_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
 
@@ -616,9 +616,9 @@ func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool, shot_dir: Vector3 = V
 	collision_layer = 0
 	collision_mask = 0
 	_flashlight.visible = false
-	var impulse: float = 16.0 if is_heavy else 6.5
+	var kick: float = 4.6 if is_heavy else 1.6
 	if _ragdoll != null:
-		_ragdoll.activate(shot_dir, impulse, zone)
+		_ragdoll.activate(shot_dir, kick, zone)
 	_status_label.text = "HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy else "DOWNED")
 	_status_label.modulate = Color(1.0, 0.38, 0.28, 1.0)
 	return "KILL"
@@ -633,7 +633,7 @@ func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
-		_ragdoll.activate(from_dir, 2.5, AimSolver.FocusZone.CENTER)
+		_ragdoll.activate(from_dir, 0.65, AimSolver.FocusZone.CENTER)
 	_status_label.text = "SILENT TAKEDOWN"
 	_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)
 	return true
@@ -648,7 +648,7 @@ func apply_tripwire_shock() -> bool:
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
-		_ragdoll.activate(Vector3(0.0, -0.2, 0.2), 2.5, AimSolver.FocusZone.CENTER)
+		_ragdoll.activate(Vector3(0.0, -0.15, 0.2), 0.65, AimSolver.FocusZone.CENTER)
 	_status_label.text = "SHOCK TRIPWIRE KO"
 	_status_label.modulate = Color(0.32, 0.95, 1.0, 1.0)
 	return true

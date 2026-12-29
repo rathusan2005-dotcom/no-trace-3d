@@ -12,6 +12,7 @@ func _init() -> void:
 	_test_impact_feel()
 	_test_disguise_rules()
 	_test_extraction_rules()
+	_test_clusters_and_shaders()
 	_test_mixamo_animator_and_scene()
 
 	print("\nResults: %d passed, %d failed" % [_passed, _failed])
@@ -148,6 +149,25 @@ func _test_extraction_rules() -> void:
 	_assert(not ExtractionRules.can_extract(false, false), "locked before objective complete")
 	_assert(not ExtractionRules.can_extract(true, true), "blocked while any guard is alert")
 	_assert(ExtractionRules.can_extract(true, false), "open immediately when objective complete and no alert")
+
+
+func _test_clusters_and_shaders() -> void:
+	print("\n[Clusters & Shaders]")
+	for cp: String in [
+		"res://scenes/clusters/office_pod.tscn",
+		"res://scenes/clusters/guard_desk.tscn",
+		"res://scenes/clusters/cargo_pallet_corner.tscn",
+		"res://scenes/clusters/wall_conduit_strip.tscn",
+	]:
+		var ps: PackedScene = load(cp) as PackedScene
+		_assert(ps != null, "cluster loads: %s" % cp.get_file())
+	for sp: String in [
+		"res://assets/shaders/sin_city_impact.gdshader",
+		"res://assets/shaders/wet_puddle.gdshader",
+		"res://assets/shaders/volumetric_cone.gdshader",
+	]:
+		var sh: Shader = load(sp) as Shader
+		_assert(sh != null, "shader loads: %s" % sp.get_file())
 
 
 func _test_mixamo_animator_and_scene() -> void:

@@ -48,20 +48,26 @@ func _physics_process(_delta: float) -> void:
 
 	if _frames >= 95:
 		var ok: bool = true
-		for entry: Array in [
-			["9MM", _guard_9mm.get_hips_world_position(), _spawn_9mm],
-			[".45", _guard_45.get_hips_world_position(), _spawn_45],
-		]:
-			var label: String = str(entry[0])
-			var hips: Vector3 = entry[1]
-			var spawn: Vector3 = entry[2]
-			var drift: float = Vector2(hips.x - spawn.x, hips.z - spawn.z).length()
-			print("FINAL %-3s | hips.y=%.3f | horiz_drift=%.3fm" % [label, hips.y, drift])
-			if hips.y < -0.25 or hips.y > 0.75:
-				print("FAIL: %s hips.y=%.3f out of grounded range [-0.25, 0.75]" % [label, hips.y])
-				ok = false
-			if drift > 2.8:
-				print("FAIL: %s horiz_drift=%.3fm > 2.8m" % [label, drift])
-				ok = false
+		var h9_final: Vector3 = _guard_9mm.get_hips_world_position()
+		var h45_final: Vector3 = _guard_45.get_hips_world_position()
+		var d9: float = Vector2(h9_final.x - _spawn_9mm.x, h9_final.z - _spawn_9mm.z).length()
+		var d45: float = Vector2(h45_final.x - _spawn_45.x, h45_final.z - _spawn_45.z).length()
+		print("FINAL 9MM | hips.y=%.3f | horiz_drift=%.3fm" % [h9_final.y, d9])
+		print("FINAL .45 | hips.y=%.3f | horiz_drift=%.3fm" % [h45_final.y, d45])
+		if h9_final.y < -0.25 or h9_final.y > 0.75:
+			print("FAIL: 9MM hips.y=%.3f out of grounded range" % h9_final.y)
+			ok = false
+		if h45_final.y < -0.25 or h45_final.y > 0.75:
+			print("FAIL: .45 hips.y=%.3f out of grounded range" % h45_final.y)
+			ok = false
+		if d9 < 0.12 or d9 > 1.3:
+			print("FAIL: 9MM drift=%.3fm outside [0.12, 1.3]" % d9)
+			ok = false
+		if d45 < 0.55 or d45 > 2.6:
+			print("FAIL: .45 drift=%.3fm outside [0.55, 2.6]" % d45)
+			ok = false
+		if d45 <= d9 * 1.8:
+			print("FAIL: .45 drift (%.3fm) should be > 1.8x 9MM drift (%.3fm)" % [d45, d9])
+			ok = false
 		print("RAGDOLL PHYSICS CHECK: %s" % ("PASS" if ok else "FAIL"))
 		get_tree().quit(0 if ok else 1)

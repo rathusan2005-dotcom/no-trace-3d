@@ -8,7 +8,7 @@ extends Node
 
 const RAGDOLL_COLLISION_LAYER: int = 1 << 7   # Layer 8: Ragdoll
 const RAGDOLL_COLLISION_MASK: int = 1         # Layer 1: World only (floors, walls, catwalk)
-const SETTLE_DELAY_SEC: float = 2.8
+const SETTLE_DELAY_SEC: float = 2.6
 
 # Contiguous Mixamo bone chain with inset capsules so feet/limbs never overlap floor on frame 1.
 const BONE_SPECS: Array[Dictionary] = [
@@ -78,10 +78,10 @@ func setup(character_root: Node) -> bool:
 		pb.name = "PB_%s" % bone_name
 		pb.bone_name = bone_name
 		pb.mass = float(spec["mass"])
-		pb.gravity_scale = 1.35
-		pb.linear_damp = 2.2
-		pb.angular_damp = 4.5
-		pb.friction = 0.95
+		pb.gravity_scale = 1.45
+		pb.linear_damp = 1.35
+		pb.angular_damp = 3.8
+		pb.friction = 0.88
 		pb.bounce = 0.0
 		pb.can_sleep = true
 		pb.collision_layer = RAGDOLL_COLLISION_LAYER
@@ -115,7 +115,7 @@ func setup(character_root: Node) -> bool:
 
 func activate(
 	impulse_dir: Vector3 = Vector3.FORWARD,
-	impulse_strength: float = 6.5,
+	kick_speed: float = 1.6,
 	zone: AimSolver.FocusZone = AimSolver.FocusZone.CENTER
 ) -> void:
 	if is_active or simulator == null:
@@ -129,11 +129,12 @@ func activate(
 
 	simulator.physical_bones_start_simulation()
 
-	# Keep impulse strictly tactical & grounded (never launch upward).
-	var clamped_strength: float = clampf(impulse_strength, 0.0, 18.0)
-	var flat_dir: Vector3 = Vector3(impulse_dir.x, -0.15, impulse_dir.z)
+	# Mass-independent initial velocity kick so the ~84 kg rig gets crisp, predictable
+	# knockback (.45 throws ~1.0-1.5m back; 9MM gives a tight ~0.3-0.5m slump; zero launch).
+	var clamped_speed: float = clampf(kick_speed, 0.0, 6.0)
+	var flat_dir: Vector3 = Vector3(impulse_dir.x, -0.08, impulse_dir.z)
 	if flat_dir.length_squared() < 0.0001:
-		flat_dir = Vector3(0.0, -0.15, 1.0)
+		flat_dir = Vector3(0.0, -0.08, 1.0)
 	flat_dir = flat_dir.normalized()
 
 	var target_bone_name: String = "mixamorig_Spine1"
@@ -142,11 +143,17 @@ func activate(
 	elif zone == AimSolver.FocusZone.KNEES:
 		target_bone_name = "mixamorig_Hips"
 
-	var target_pb: PhysicalBone3D = _bones_by_name.get(target_bone_name) as PhysicalBone3D
-	if target_pb != null:
-		target_pb.apply_central_impulse(flat_dir * clamped_strength)
-	if _hips_bone != null and _hips_bone != target_pb:
-		_hips_bone.apply_central_impulse(flat_dir * (clamped_strength * 0.4))
+	for bone_key: Variant in _bones_by_name.keys():
+		var bname: String = str(bone_key)
+		var pb: PhysicalBone3D = _bones_by_name[bone_key] as PhysicalBone3D
+		if pb == null:
+			continue
+		var mult: float = 0.65
+		if bname == target_bone_name:
+			mult = 1.25
+		elif bname == "mixamorig_Hips" or bname.begins_with("mixamorig_Spine"):
+			mult = 0.98
+		pb.linear_velocity = flat_dir * (clamped_speed * mult)
 
 
 func _process(delta: float) -> void:

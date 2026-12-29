@@ -14,6 +14,7 @@
 [ext_resource type="Script" uid="uid://fq445kuaooqe" path="res://scripts/interactables/objective_terminal.gd" id="12_term"]
 [ext_resource type="Script" uid="uid://8ub70u1dmut6" path="res://scripts/interactables/extraction_zone.gd" id="13_extract"]
 [ext_resource type="Script" path="res://scripts/systems/floor_material_applier.gd" id="14_pbr"]
+[ext_resource type="Script" path="res://scripts/systems/diorama_dress_pass.gd" id="15_dress"]
 
 [sub_resource type="Environment" id="Environment_noir"]
 background_mode = 1
@@ -351,6 +352,10 @@ hide_extra_zone_indices = Array[int]([2, 2])
 
 [node name="FloorMaterialApplier" type="Node" parent="."]
 script = ExtResource("14_pbr")
+
+[node name="DioramaDressPass" type="Node3D" parent="."]
+script = ExtResource("15_dress")
+player_path = NodePath("../Player")
 
 [node name="CoverPoint_1" type="Marker3D" parent="." unique_id=1817335724 groups=["cover_points"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 5.1)

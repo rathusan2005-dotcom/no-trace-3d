@@ -1,0 +1,80 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/brushed-metal/color.jpg" id="1_metal"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_console"]
+albedo_texture = ExtResource("1_metal")
+albedo_color = Color(0.18, 0.22, 0.28, 1)
+metallic = 0.55
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="Mat_screen_cyan"]
+shading_mode = 0
+albedo_color = Color(0.24, 0.9, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_led_amber"]
+shading_mode = 0
+albedo_color = Color(1, 0.72, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_mat"]
+albedo_color = Color(0.08, 0.09, 0.11, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="Mesh_console"]
+size = Vector3(2.1, 0.86, 0.78)
+
+[sub_resource type="BoxMesh" id="Mesh_screen"]
+size = Vector3(0.58, 0.38, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_rack"]
+size = Vector3(0.75, 2.05, 0.72)
+
+[sub_resource type="BoxMesh" id="Mesh_led"]
+size = Vector3(0.52, 0.06, 0.04)
+
+[sub_resource type="BoxMesh" id="Mesh_floormat"]
+size = Vector3(2.2, 0.03, 1.25)
+
+[node name="GuardDesk" type="Node3D"]
+
+[node name="Console" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.43, 0)
+mesh = SubResource("Mesh_console")
+surface_material_override/0 = SubResource("Mat_console")
+
+[node name="Screen1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.62, 1.15, -0.22)
+rotation = Vector3(0, 0.16, 0)
+mesh = SubResource("Mesh_screen")
+surface_material_override/0 = SubResource("Mat_screen_cyan")
+
+[node name="Screen2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.18, -0.26)
+mesh = SubResource("Mesh_screen")
+surface_material_override/0 = SubResource("Mat_screen_cyan")
+
+[node name="Screen3" type="MeshInstance3D" parent="."]
+position = Vector3(0.62, 1.15, -0.22)
+rotation = Vector3(0, -0.16, 0)
+mesh = SubResource("Mesh_screen")
+surface_material_override/0 = SubResource("Mat_screen_cyan")
+
+[node name="Rack" type="MeshInstance3D" parent="."]
+position = Vector3(1.55, 1.025, -0.1)
+mesh = SubResource("Mesh_rack")
+surface_material_override/0 = SubResource("Mat_console")
+
+[node name="RackLedA" type="MeshInstance3D" parent="."]
+position = Vector3(1.55, 1.55, 0.27)
+mesh = SubResource("Mesh_led")
+surface_material_override/0 = SubResource("Mat_screen_cyan")
+
+[node name="RackLedB" type="MeshInstance3D" parent="."]
+position = Vector3(1.55, 1.15, 0.27)
+mesh = SubResource("Mesh_led")
+surface_material_override/0 = SubResource("Mat_led_amber")
+
+[node name="FloorMat" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 0.85)
+mesh = SubResource("Mesh_floormat")
+surface_material_override/0 = SubResource("Mat_mat")
