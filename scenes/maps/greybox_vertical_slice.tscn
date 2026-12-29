@@ -1,24 +1,25 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene format=3 uid="uid://bj8a2opwia6nl"]
 
-[ext_resource type="Script" path="res://scripts/camera/ortho_follow_camera.gd" id="1_cam"]
+[ext_resource type="Script" uid="uid://bgfln70momsm4" path="res://scripts/camera/ortho_follow_camera.gd" id="1_cam"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/guards/guard.tscn" id="3_guard"]
-[ext_resource type="Script" path="res://scripts/player/aim_visuals.gd" id="4_aim"]
-[ext_resource type="Script" path="res://scripts/ui/minimal_hud.gd" id="5_hud"]
-[ext_resource type="Script" path="res://scripts/systems/runtime_nav_baker.gd" id="6_nav"]
-[ext_resource type="Script" path="res://scripts/systems/cutaway_controller.gd" id="7_cutaway"]
-[ext_resource type="Script" path="res://scripts/interactables/accident_puddle.gd" id="8_puddle"]
-[ext_resource type="Script" path="res://scripts/interactables/room_light_switch.gd" id="9_switch"]
-[ext_resource type="Script" path="res://scripts/interactables/disguise_pickup.gd" id="10_disguise"]
-[ext_resource type="Script" path="res://scripts/interactables/hiding_spot.gd" id="11_hide"]
-[ext_resource type="Script" path="res://scripts/interactables/objective_terminal.gd" id="12_term"]
-[ext_resource type="Script" path="res://scripts/interactables/extraction_zone.gd" id="13_extract"]
+[ext_resource type="Script" uid="uid://jribv3vhwa4i" path="res://scripts/player/aim_visuals.gd" id="4_aim"]
+[ext_resource type="Script" uid="uid://dpwpocthx6pc1" path="res://scripts/ui/minimal_hud.gd" id="5_hud"]
+[ext_resource type="Script" uid="uid://bkqa8essmo2gm" path="res://scripts/systems/runtime_nav_baker.gd" id="6_nav"]
+[ext_resource type="Script" uid="uid://dma5r7kj8jfox" path="res://scripts/systems/cutaway_controller.gd" id="7_cutaway"]
+[ext_resource type="Script" uid="uid://dhvhivaq57ljm" path="res://scripts/interactables/accident_puddle.gd" id="8_puddle"]
+[ext_resource type="Script" uid="uid://ddmk1rln1mwon" path="res://scripts/interactables/room_light_switch.gd" id="9_switch"]
+[ext_resource type="Script" uid="uid://cbcj461w63cpp" path="res://scripts/interactables/disguise_pickup.gd" id="10_disguise"]
+[ext_resource type="Script" uid="uid://bjr4leakxcavs" path="res://scripts/interactables/hiding_spot.gd" id="11_hide"]
+[ext_resource type="Script" uid="uid://fq445kuaooqe" path="res://scripts/interactables/objective_terminal.gd" id="12_term"]
+[ext_resource type="Script" uid="uid://8ub70u1dmut6" path="res://scripts/interactables/extraction_zone.gd" id="13_extract"]
+[ext_resource type="Script" path="res://scripts/systems/floor_material_applier.gd" id="14_pbr"]
 
 [sub_resource type="Environment" id="Environment_noir"]
 background_mode = 1
-background_color = Color(0.032, 0.050, 0.072, 1)
+background_color = Color(0.032, 0.05, 0.072, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.10, 0.16, 0.22, 1)
+ambient_light_color = Color(0.1, 0.16, 0.22, 1)
 ambient_light_energy = 0.85
 tonemap_mode = 3
 glow_enabled = true
@@ -34,9 +35,21 @@ volumetric_fog_emission = Color(0.018, 0.028, 0.042, 1)
 albedo_color = Color(0.12, 0.14, 0.16, 1)
 roughness = 0.76
 
+[sub_resource type="StandardMaterial3D" id="Mat_safety_stripe"]
+albedo_color = Color(0.88, 0.68, 0.16, 1)
+roughness = 0.75
+
 [sub_resource type="StandardMaterial3D" id="Mat_concrete"]
 albedo_color = Color(0.21, 0.24, 0.28, 1)
 roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_booth"]
+albedo_color = Color(0.24, 0.27, 0.3, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_barrier"]
+albedo_color = Color(0.32, 0.34, 0.36, 1)
+roughness = 0.9
 
 [sub_resource type="StandardMaterial3D" id="Mat_container"]
 albedo_color = Color(0.14, 0.17, 0.21, 1)
@@ -48,47 +61,34 @@ albedo_color = Color(0.26, 0.16, 0.14, 1)
 metallic = 0.25
 roughness = 0.72
 
-[sub_resource type="StandardMaterial3D" id="Mat_catwalk"]
-albedo_color = Color(0.28, 0.32, 0.36, 1)
-metallic = 0.50
-roughness = 0.52
-
 [sub_resource type="StandardMaterial3D" id="Mat_office_floor"]
 albedo_color = Color(0.16, 0.19, 0.23, 1)
 roughness = 0.68
 
-[sub_resource type="StandardMaterial3D" id="Mat_cutaway_cap"]
-albedo_color = Color(0.06, 0.07, 0.09, 1)
-roughness = 0.90
-
 [sub_resource type="StandardMaterial3D" id="Mat_rack"]
-albedo_color = Color(0.10, 0.13, 0.17, 1)
+albedo_color = Color(0.1, 0.13, 0.17, 1)
 metallic = 0.45
 roughness = 0.48
 emission_enabled = true
 emission = Color(0.06, 0.26, 0.34, 1)
 emission_energy_multiplier = 0.5
 
-[sub_resource type="StandardMaterial3D" id="Mat_safety_stripe"]
-albedo_color = Color(0.88, 0.68, 0.16, 1)
-roughness = 0.75
+[sub_resource type="StandardMaterial3D" id="Mat_catwalk"]
+albedo_color = Color(0.28, 0.32, 0.36, 1)
+metallic = 0.5
+roughness = 0.52
 
-[sub_resource type="StandardMaterial3D" id="Mat_booth"]
-albedo_color = Color(0.24, 0.27, 0.30, 1)
-roughness = 0.80
+[sub_resource type="StandardMaterial3D" id="Mat_cutaway_cap"]
+albedo_color = Color(0.06, 0.07, 0.09, 1)
+roughness = 0.9
 
-[sub_resource type="StandardMaterial3D" id="Mat_barrier"]
-albedo_color = Color(0.32, 0.34, 0.36, 1)
-roughness = 0.90
+[node name="GreyboxVerticalSlice" type="Node3D" unique_id=1445090135]
 
-[node name="GreyboxVerticalSlice" type="Node3D"]
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=789803969]
 environment = SubResource("Environment_noir")
 
-[node name="OrthoCamera3D" type="Camera3D" parent="."]
-position = Vector3(14.1, 18.2, 26.6)
-rotation = Vector3(-0.663225, 0.785398, 0)
+[node name="OrthoCamera3D" type="Camera3D" parent="." unique_id=1857288831]
+transform = Transform3D(0.7071069, -0.43533826, 0.5572077, 0, 0.78801084, 0.6156614, -0.70710665, -0.4353384, 0.5572079, 14.1, 18.2, 26.6)
 projection = 1
 current = true
 size = 13.5
@@ -96,359 +96,351 @@ near = 0.1
 far = 140.0
 script = ExtResource("1_cam")
 target_path = NodePath("../Player")
-base_ortho_size = 13.5
-focus_ortho_size = 15.8
 
-[node name="MoonKeyLight" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.92, -0.58, 0)
+[node name="MoonKeyLight" type="DirectionalLight3D" parent="." unique_id=373041087]
+transform = Transform3D(0.8364627, 0.43600872, -0.33200392, 0, 0.6058201, 0.7956016, 0.54802394, -0.66549104, 0.50674593, 0, 0, 0)
 light_color = Color(0.54, 0.72, 0.92, 1)
 light_energy = 0.62
 shadow_enabled = true
 
-[node name="SodiumGateLight" type="SpotLight3D" parent="."]
-position = Vector3(0.0, 6.8, 7.6)
-rotation = Vector3(-1.35, 0.0, 0)
-light_color = Color(1.0, 0.62, 0.22, 1)
+[node name="SodiumGateLight" type="SpotLight3D" parent="." unique_id=301109455]
+transform = Transform3D(1, 0, 0, 0, 0.21900666, 0.9757234, 0, -0.9757234, 0.21900666, 0, 6.8, 7.6)
+light_color = Color(1, 0.62, 0.22, 1)
 light_energy = 11.0
 light_volumetric_fog_energy = 2.6
 shadow_enabled = true
 spot_range = 18.0
 spot_angle = 48.0
 
-[node name="SodiumYardLight" type="SpotLight3D" parent="."]
-position = Vector3(-4.2, 6.4, 2.2)
-rotation = Vector3(-1.32, 0.32, 0)
-light_color = Color(1.0, 0.60, 0.22, 1)
+[node name="SodiumYardLight" type="SpotLight3D" parent="." unique_id=247685433]
+transform = Transform3D(0.94923544, -0.30472538, 0.07806768, 0, 0.2481754, 0.96871513, -0.31456655, -0.91953874, 0.23557688, -4.2, 6.4, 2.2)
+light_color = Color(1, 0.6, 0.22, 1)
 light_energy = 9.5
 light_volumetric_fog_energy = 2.4
 shadow_enabled = true
 spot_range = 17.0
 spot_angle = 46.0
 
-[node name="BreakerWarmLight" type="OmniLight3D" parent="."]
-position = Vector3(-7.0, 2.9, -2.5)
-light_color = Color(1.0, 0.74, 0.42, 1)
+[node name="BreakerWarmLight" type="OmniLight3D" parent="." unique_id=2142366305]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 2.9, -2.5)
+light_color = Color(1, 0.74, 0.42, 1)
 light_energy = 3.8
 light_volumetric_fog_energy = 1.6
 omni_range = 9.5
 
-[node name="SecurityCyanLight" type="OmniLight3D" parent="."]
-position = Vector3(6.0, 6.2, -5.2)
-light_color = Color(0.24, 0.80, 0.98, 1)
+[node name="SecurityCyanLight" type="OmniLight3D" parent="." unique_id=1092151369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 6.2, -5.2)
+light_color = Color(0.24, 0.8, 0.98, 1)
 light_energy = 4.5
 light_volumetric_fog_energy = 2.0
 omni_range = 11.5
 
-[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=1288120193]
 script = ExtResource("6_nav")
 
-[node name="YardFloor_1F" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(0, -0.25, 0)
+[node name="YardFloor_1F" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1648507000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 use_collision = true
 size = Vector3(34, 0.5, 26)
 material = SubResource("Mat_asphalt")
 
-[node name="SafetyStripe_Gate" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(0, 0.01, 9.0)
+[node name="SafetyStripe_Gate" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1732532085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 9)
 size = Vector3(5.6, 0.02, 0.35)
 material = SubResource("Mat_safety_stripe")
 
-[node name="PerimeterWall_West" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-15.8, 1.6, 0)
+[node name="PerimeterWall_West" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1621355927]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.8, 1.6, 0)
 use_collision = true
 size = Vector3(0.4, 3.2, 26)
 material = SubResource("Mat_concrete")
 
-[node name="PerimeterWall_East" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(15.8, 1.6, 0)
+[node name="PerimeterWall_East" type="CSGBox3D" parent="NavigationRegion3D" unique_id=481008008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.8, 1.6, 0)
 use_collision = true
 size = Vector3(0.4, 3.2, 26)
 material = SubResource("Mat_concrete")
 
-[node name="PerimeterWall_North" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(0, 1.6, -11.8)
+[node name="PerimeterWall_North" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1414554773]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -11.8)
 use_collision = true
 size = Vector3(32, 3.2, 0.4)
 material = SubResource("Mat_concrete")
 
-[node name="GateFence_SW" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-9.5, 1.35, 9.0)
+[node name="GateFence_SW" type="CSGBox3D" parent="NavigationRegion3D" unique_id=62788175]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 1.35, 9)
 use_collision = true
 size = Vector3(12.2, 2.7, 0.28)
 material = SubResource("Mat_concrete")
 
-[node name="GateFence_SE" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(9.5, 1.35, 9.0)
+[node name="GateFence_SE" type="CSGBox3D" parent="NavigationRegion3D" unique_id=249553442]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 1.35, 9)
 use_collision = true
 size = Vector3(12.2, 2.7, 0.28)
 material = SubResource("Mat_concrete")
 
-[node name="GuardBooth" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(4.2, 1.35, 8.2)
+[node name="GuardBooth" type="CSGBox3D" parent="NavigationRegion3D" unique_id=212327153]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 1.35, 8.2)
 use_collision = true
-size = Vector3(2.2, 2.7, 2.0)
+size = Vector3(2.2, 2.7, 2)
 material = SubResource("Mat_booth")
 
-[node name="JerseyBarrierA" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-1.4, 0.55, 6.4)
+[node name="JerseyBarrierA" type="CSGBox3D" parent="NavigationRegion3D" unique_id=240806193]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0.55, 6.4)
 use_collision = true
 size = Vector3(2.8, 1.1, 0.7)
 material = SubResource("Mat_barrier")
 
-[node name="JerseyBarrierB" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(3.4, 0.55, 5.4)
+[node name="JerseyBarrierB" type="CSGBox3D" parent="NavigationRegion3D" unique_id=906220343]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0.55, 5.4)
 use_collision = true
 size = Vector3(2.4, 1.1, 0.7)
 material = SubResource("Mat_barrier")
 
-[node name="ContainerWest" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-4.2, 1.35, 3.8)
+[node name="ContainerWest" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1061923959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 1.35, 3.8)
 use_collision = true
 size = Vector3(5.4, 2.7, 2.4)
 material = SubResource("Mat_container")
 
-[node name="ContainerEast" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(5.4, 1.35, 3.0)
+[node name="ContainerEast" type="CSGBox3D" parent="NavigationRegion3D" unique_id=2032454201]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.35, 3)
 use_collision = true
 size = Vector3(5.2, 2.7, 2.4)
 material = SubResource("Mat_container_rust")
 
-[node name="ContainerNorth" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(1.4, 1.35, -0.4)
+[node name="ContainerNorth" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1075408528]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 1.35, -0.4)
 use_collision = true
 size = Vector3(2.4, 2.7, 4.6)
 material = SubResource("Mat_container")
 
-[node name="Breaker_Floor" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-7.0, 0.015, -2.5)
-size = Vector3(8.0, 0.03, 8.0)
+[node name="Breaker_Floor" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1551954943]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.015, -2.5)
+size = Vector3(8, 0.03, 8)
 material = SubResource("Mat_office_floor")
 
-[node name="Breaker_WallNorth" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-7.0, 1.7, -6.5)
+[node name="Breaker_WallNorth" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1196827614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.7, -6.5)
 use_collision = true
 size = Vector3(8.2, 3.4, 0.35)
 material = SubResource("Mat_concrete")
 
-[node name="Breaker_WallWest" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-11.0, 1.7, -3.5)
+[node name="Breaker_WallWest" type="CSGBox3D" parent="NavigationRegion3D" unique_id=109575439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.7, -3.5)
 use_collision = true
-size = Vector3(0.35, 3.4, 6.0)
+size = Vector3(0.35, 3.4, 6)
 material = SubResource("Mat_concrete")
 
-[node name="Breaker_WallSouthLeft" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-8.8, 1.7, 1.5)
+[node name="Breaker_WallSouthLeft" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1151992110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.8, 1.7, 1.5)
 use_collision = true
 size = Vector3(4.6, 3.4, 0.35)
 material = SubResource("Mat_concrete")
 
-[node name="Breaker_WallEastTop" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-3.1, 1.7, -4.9)
+[node name="Breaker_WallEastTop" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1652644490]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 1.7, -4.9)
 use_collision = true
 size = Vector3(0.35, 3.4, 3.2)
 material = SubResource("Mat_concrete")
 
-[node name="Breaker_WallEastBot" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-3.1, 1.7, 0.5)
+[node name="Breaker_WallEastBot" type="CSGBox3D" parent="NavigationRegion3D" unique_id=251955224]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 1.7, 0.5)
 use_collision = true
-size = Vector3(0.35, 3.4, 2.0)
+size = Vector3(0.35, 3.4, 2)
 material = SubResource("Mat_concrete")
 
-[node name="Breaker_RackA" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-8.4, 1.0, -2.8)
+[node name="Breaker_RackA" type="CSGBox3D" parent="NavigationRegion3D" unique_id=451601288]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 1, -2.8)
 use_collision = true
-size = Vector3(0.9, 2.0, 2.8)
+size = Vector3(0.9, 2, 2.8)
 material = SubResource("Mat_rack")
 
-[node name="Breaker_RackB" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(-5.6, 1.0, -4.2)
+[node name="Breaker_RackB" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1118027439]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 1, -4.2)
 use_collision = true
-size = Vector3(2.4, 2.0, 0.9)
+size = Vector3(2.4, 2, 0.9)
 material = SubResource("Mat_rack")
 
-[node name="EastStairsRamp" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(12.2, 1.7, 2.4)
-rotation = Vector3(0.4423, 0, 0)
+[node name="EastStairsRamp" type="CSGBox3D" parent="NavigationRegion3D" unique_id=2094709161]
+transform = Transform3D(1, 0, 0, 0, 0.9037696, -0.42801926, 0, 0.42801926, 0.9037696, 12.2, 1.7, 2.4)
 use_collision = true
 size = Vector3(2.8, 0.22, 8.41)
 material = SubResource("Mat_catwalk")
 
-[node name="Landing_2F" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(12.2, 3.5, -2.9)
+[node name="Landing_2F" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1773261021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.2, 3.5, -2.9)
 use_collision = true
-size = Vector3(3.0, 0.22, 3.2)
+size = Vector3(3, 0.22, 3.2)
 material = SubResource("Mat_catwalk")
 
-[node name="Catwalk_2F" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(6.2, 3.5, -0.4)
+[node name="Catwalk_2F" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1530484860]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 3.5, -0.4)
 use_collision = true
 size = Vector3(9.8, 0.22, 2.6)
 material = SubResource("Mat_catwalk")
 
-[node name="CatwalkRailing_2F" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(6.2, 4.1, 0.85)
+[node name="CatwalkRailing_2F" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1972279517]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 4.1, 0.85)
 use_collision = true
-size = Vector3(9.6, 1.0, 0.14)
+size = Vector3(9.6, 1, 0.14)
 material = SubResource("Mat_catwalk")
 
-[node name="SecurityFloor_2F" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(6.0, 3.5, -5.2)
+[node name="SecurityFloor_2F" type="CSGBox3D" parent="NavigationRegion3D" unique_id=523641145]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.5, -5.2)
 use_collision = true
-size = Vector3(9.6, 0.22, 7.0)
+size = Vector3(9.6, 0.22, 7)
 material = SubResource("Mat_office_floor")
 
-[node name="SecWall_North" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(6.0, 5.2, -8.6)
+[node name="SecWall_North" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1676101819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 5.2, -8.6)
 use_collision = true
 size = Vector3(9.6, 3.4, 0.35)
 material = SubResource("Mat_concrete")
 
-[node name="SecWall_West" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(1.3, 5.2, -5.2)
+[node name="SecWall_West" type="CSGBox3D" parent="NavigationRegion3D" unique_id=272000889]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 5.2, -5.2)
 use_collision = true
 size = Vector3(0.35, 3.4, 6.8)
 material = SubResource("Mat_concrete")
 
-[node name="SecWall_East" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(10.7, 5.2, -6.4)
+[node name="SecWall_East" type="CSGBox3D" parent="NavigationRegion3D" unique_id=570127968]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.7, 5.2, -6.4)
 use_collision = true
 size = Vector3(0.35, 3.4, 4.4)
 material = SubResource("Mat_concrete")
 
-[node name="SecPartition" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(4.6, 4.65, -4.4)
+[node name="SecPartition" type="CSGBox3D" parent="NavigationRegion3D" unique_id=685547793]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 4.65, -4.4)
 use_collision = true
 size = Vector3(2.8, 2.1, 0.24)
 material = SubResource("Mat_concrete")
 
-[node name="SecServerA" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(2.8, 4.65, -7.2)
+[node name="SecServerA" type="CSGBox3D" parent="NavigationRegion3D" unique_id=1107641530]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 4.65, -7.2)
 use_collision = true
 size = Vector3(0.95, 2.1, 1.9)
 material = SubResource("Mat_rack")
 
-[node name="SecServerB" type="CSGBox3D" parent="NavigationRegion3D"]
-position = Vector3(9.2, 4.65, -6.8)
+[node name="SecServerB" type="CSGBox3D" parent="NavigationRegion3D" unique_id=809293869]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.2, 4.65, -6.8)
 use_collision = true
 size = Vector3(0.95, 2.1, 2.2)
 material = SubResource("Mat_rack")
 
-[node name="BreakerCutawayCap" type="CSGBox3D" parent="."]
-position = Vector3(-7.0, 3.48, -2.5)
+[node name="BreakerCutawayCap" type="CSGBox3D" parent="." unique_id=2125767560]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 3.48, -2.5)
 visible = false
 size = Vector3(8.2, 0.16, 8.2)
 material = SubResource("Mat_cutaway_cap")
 
-[node name="SecurityCutawayCap" type="CSGBox3D" parent="."]
-position = Vector3(6.0, 6.95, -5.2)
+[node name="SecurityCutawayCap" type="CSGBox3D" parent="." unique_id=272759516]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 6.95, -5.2)
 visible = false
 size = Vector3(9.8, 0.16, 7.2)
 material = SubResource("Mat_cutaway_cap")
 
-[node name="CutawayController" type="Node" parent="."]
+[node name="CutawayController" type="Node" parent="." unique_id=363830915]
 script = ExtResource("7_cutaway")
 player_path = NodePath("../Player")
-zone_node_paths = Array[NodePath]([NodePath("../BreakerCutawayCap"), NodePath("../SecurityCutawayCap")])
-zone_centers = Array[Vector3]([Vector3(-7.0, 1.5, -2.5), Vector3(6.0, 5.0, -5.2)])
-zone_half_extents = Array[Vector3]([Vector3(4.2, 2.5, 4.2), Vector3(5.0, 2.5, 3.8)])
+zone_node_paths = Array[NodePath]([NodePath("../BreakerCutawayCap"), NodePath("../SecurityCutawayCap"), NodePath("../NavigationRegion3D/SecurityFloor_2F"), NodePath("../NavigationRegion3D/SecWall_North"), NodePath("../NavigationRegion3D/SecWall_West"), NodePath("../NavigationRegion3D/SecWall_East"), NodePath("../NavigationRegion3D/SecPartition"), NodePath("../NavigationRegion3D/SecServerA"), NodePath("../NavigationRegion3D/SecServerB"), NodePath("../NavigationRegion3D/Catwalk_2F"), NodePath("../NavigationRegion3D/CatwalkRailing_2F")])
+zone_centers = Array[Vector3]([Vector3(-7, 1.5, -2.5), Vector3(6, 5, -5.2), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0), Vector3(6.8, 0.9, -4.0)])
+zone_half_extents = Array[Vector3]([Vector3(4.2, 2.5, 4.2), Vector3(5, 2.5, 3.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8), Vector3(7.2, 1.6, 5.8)])
+hide_extra_paths = Array[NodePath]([NodePath("../ObjectiveTerminal_2F"), NodePath("../SecurityCyanLight")])
+hide_extra_zone_indices = Array[int]([2, 2])
 
-[node name="CoverPoint_1" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(-1.4, 0.0, 5.1)
+[node name="FloorMaterialApplier" type="Node" parent="."]
+script = ExtResource("14_pbr")
 
-[node name="CoverPoint_2" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(3.4, 0.0, 4.1)
+[node name="CoverPoint_1" type="Marker3D" parent="." unique_id=1817335724 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, 5.1)
 
-[node name="CoverPoint_3" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(-4.2, 0.0, 1.8)
+[node name="CoverPoint_2" type="Marker3D" parent="." unique_id=1439162712 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0, 4.1)
 
-[node name="CoverPoint_4" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(-7.1, 0.0, -2.8)
+[node name="CoverPoint_3" type="Marker3D" parent="." unique_id=95390608 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0, 1.8)
 
-[node name="CoverPoint_5" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(3.2, 0.0, -0.4)
+[node name="CoverPoint_4" type="Marker3D" parent="." unique_id=249755346 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.1, 0, -2.8)
 
-[node name="CoverPoint_6" type="Marker3D" parent="." groups=["cover_points"]]
-position = Vector3(4.6, 3.6, -5.4)
+[node name="CoverPoint_5" type="Marker3D" parent="." unique_id=773775901 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -0.4)
 
-[node name="AccidentPuddle_Yard" type="Area3D" parent="."]
-position = Vector3(0.2, 0.0, 2.2)
+[node name="CoverPoint_6" type="Marker3D" parent="." unique_id=253337200 groups=["cover_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 3.6, -5.4)
+
+[node name="AccidentPuddle_Yard" type="Area3D" parent="." unique_id=484530065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0, 2.2)
 script = ExtResource("8_puddle")
 
-[node name="LightSwitch_Breaker" type="Node3D" parent="."]
-position = Vector3(-10.75, 1.35, -0.2)
-rotation = Vector3(0, 1.5708, 0)
+[node name="LightSwitch_Breaker" type="Node3D" parent="." unique_id=51347982]
+transform = Transform3D(-3.6199901e-06, 0, 1, 0, 1, 0, -1, 0, -3.6199901e-06, -10.75, 1.35, -0.2)
 script = ExtResource("9_switch")
-switch_label = "BREAKER ROOM LIGHTS"
 linked_light_paths = Array[NodePath]([NodePath("../BreakerWarmLight")])
-room_zone_center = Vector3(-7.0, 0.0, -2.5)
+room_zone_center = Vector3(-7, 0, -2.5)
 room_radius = 7.5
 
-[node name="Disguise_Technician" type="Node3D" parent="."]
-position = Vector3(-6.2, 0.0, 7.2)
+[node name="Disguise_Technician" type="Node3D" parent="." unique_id=1107660931]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0, 7.2)
 script = ExtResource("10_disguise")
 
-[node name="HidingSpot_Dumpster" type="Node3D" parent="."]
-position = Vector3(-7.8, 0.0, 4.2)
+[node name="HidingSpot_Dumpster" type="Node3D" parent="." unique_id=411410617]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8, 0, 4.2)
 script = ExtResource("11_hide")
-spot_label = "DUMPSTER"
-capacity = 2
 
-[node name="HidingSpot_Locker" type="Node3D" parent="."]
-position = Vector3(-9.7, 0.0, -5.1)
+[node name="HidingSpot_Locker" type="Node3D" parent="." unique_id=1451626916]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.7, 0, -5.1)
 script = ExtResource("11_hide")
 spot_label = "LOCKER"
 capacity = 1
-box_size = Vector3(1.1, 2.0, 0.8)
+box_size = Vector3(1.1, 2, 0.8)
 
-[node name="ObjectiveTerminal_2F" type="Node3D" parent="."]
-position = Vector3(6.2, 3.6, -6.9)
+[node name="ObjectiveTerminal_2F" type="Node3D" parent="." unique_id=20747510]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 3.6, -6.9)
 script = ExtResource("12_term")
 
-[node name="ExtractionZone" type="Area3D" parent="."]
-position = Vector3(0.0, 0.0, 10.6)
+[node name="ExtractionZone" type="Area3D" parent="." unique_id=966050591]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 10.6)
 script = ExtResource("13_extract")
 
-[node name="AimVisuals" type="Node3D" parent="."]
+[node name="AimVisuals" type="Node3D" parent="." unique_id=1027631787]
 script = ExtResource("4_aim")
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(-1.2, 0.0, 11.2)
+[node name="Player" parent="." unique_id=1609065020 instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6008177, 0, 11.2)
 camera_path = NodePath("../OrthoCamera3D")
 aim_visuals_path = NodePath("../AimVisuals")
 
-[node name="Guard_YardPuddle" parent="." instance=ExtResource("3_guard")]
-position = Vector3(0.2, 0.0, 2.2)
+[node name="Guard_YardPuddle" parent="." unique_id=1160980369 instance=ExtResource("3_guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0, 2.2)
 guard_name = "YARD PATROL"
-floor_label = "1F"
-patrol_points = Array[Vector3]([Vector3(0.2, 0.0, 2.2), Vector3(-0.2, 0.0, 4.6), Vector3(0.2, 0.0, 2.2), Vector3(-1.2, 0.0, 1.4)])
+patrol_points = Array[Vector3]([Vector3(0.2, 0, 2.2), Vector3(-0.2, 0, 4.6), Vector3(0.2, 0, 2.2), Vector3(-1.2, 0, 1.4)])
 
-[node name="Guard_ContainerYard" parent="." instance=ExtResource("3_guard")]
-position = Vector3(8.2, 0.0, 4.4)
+[node name="Guard_ContainerYard" parent="." unique_id=569902232 instance=ExtResource("3_guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 0, 4.4)
 guard_name = "CONTAINER WATCH"
-floor_label = "1F"
-patrol_points = Array[Vector3]([Vector3(8.2, 0.0, 4.4), Vector3(8.4, 0.0, 0.4), Vector3(4.2, 0.0, 0.4)])
+patrol_points = Array[Vector3]([Vector3(8.2, 0, 4.4), Vector3(8.4, 0, 0.4), Vector3(4.2, 0, 0.4)])
 
-[node name="Guard_BreakerRoom" parent="." instance=ExtResource("3_guard")]
-position = Vector3(-6.4, 0.0, -1.6)
+[node name="Guard_BreakerRoom" parent="." unique_id=1052542533 instance=ExtResource("3_guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.4, 0, -1.6)
 guard_name = "BREAKER GUARD"
-floor_label = "1F"
-patrol_points = Array[Vector3]([Vector3(-6.4, 0.0, -1.6), Vector3(-4.2, 0.0, -2.2), Vector3(-6.8, 0.0, -0.2)])
+patrol_points = Array[Vector3]([Vector3(-6.4, 0, -1.6), Vector3(-4.2, 0, -2.2), Vector3(-6.8, 0, -0.2)])
 
-[node name="Guard_Enforcer" parent="." instance=ExtResource("3_guard")]
-position = Vector3(10.0, 0.0, 6.2)
+[node name="Guard_Enforcer" parent="." unique_id=641282361 instance=ExtResource("3_guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 6.2)
 guard_name = "STAIRS ENFORCER"
-floor_label = "1F"
 is_enforcer = true
+patrol_points = Array[Vector3]([Vector3(10, 0, 6.2), Vector3(7.4, 0, 6.2)])
 guards_restricted_zone = true
-patrol_points = Array[Vector3]([Vector3(10.0, 0.0, 6.2), Vector3(7.4, 0.0, 6.2)])
 
-[node name="Guard_Catwalk2F" parent="." instance=ExtResource("3_guard")]
-position = Vector3(5.8, 3.6, 0.1)
+[node name="Guard_Catwalk2F" parent="." unique_id=1182924889 instance=ExtResource("3_guard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 3.6, 0.1)
 guard_name = "CATWALK OVERWATCH"
 floor_label = "2F"
-guards_restricted_zone = true
 patrol_points = Array[Vector3]([Vector3(3.2, 3.6, 0.1), Vector3(8.6, 3.6, 0.1)])
+guards_restricted_zone = true
 
-[node name="MinimalHud" type="CanvasLayer" parent="."]
+[node name="MinimalHud" type="CanvasLayer" parent="." unique_id=52100173]
 script = ExtResource("5_hud")
 player_path = NodePath("../Player")

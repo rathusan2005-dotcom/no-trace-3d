@@ -1,8 +1,9 @@
 class_name AimVisuals
 extends Node3D
 
-## Draws the live 3D cross-floor aim laser, vertical dashed drop-line when locked onto
-## an elevated or priority target, and the HEAD / KNEES / CENTER diamond reticle.
+## Draws the live cover-aware 3D cross-floor aim laser (clips cleanly at blocking walls
+## with a crimson X mark), vertical dashed drop-line for locked targets, and the
+## HEAD / KNEES / CENTER diamond reticle.
 
 var _mesh_instance: MeshInstance3D
 var _mesh: ImmediateMesh
@@ -29,13 +30,20 @@ func update_visuals(
 	has_lock: bool,
 	target_floor_y: float,
 	focus_zone: AimSolver.FocusZone,
-	is_heavy: bool
+	is_heavy: bool,
+	is_blocked: bool = false,
+	hit_point: Vector3 = Vector3.ZERO
 ) -> void:
 	_mesh.clear_surfaces()
 
+	var end_world: Vector3 = hit_point if is_blocked else aim_world
+
 	var laser_color: Color = Color(1.0, 0.72, 0.22, 0.94) if is_heavy else Color(0.26, 0.84, 1.0, 0.88)
 	var reticle_color: Color = Color(1.0, 0.76, 0.26, 1.0)
-	if focus_zone == AimSolver.FocusZone.HEAD:
+	if is_blocked:
+		laser_color = Color(0.95, 0.28, 0.22, 0.58)
+		reticle_color = Color(1.0, 0.26, 0.20, 0.92)
+	elif focus_zone == AimSolver.FocusZone.HEAD:
 		laser_color = Color(1.0, 0.26, 0.22, 0.98)
 		reticle_color = Color(1.0, 0.24, 0.22, 1.0)
 	elif focus_zone == AimSolver.FocusZone.KNEES:
@@ -46,20 +54,33 @@ func update_visuals(
 	_mat_reticle.albedo_color = reticle_color
 
 	var local_muzzle: Vector3 = to_local(muzzle_world)
+	var local_end: Vector3 = to_local(end_world)
 	var local_aim: Vector3 = to_local(aim_world)
 
-	# 1. Main aim laser line
+	# 1. Cover-clipped main aim laser line
 	_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _mat_laser)
 	_mesh.surface_add_vertex(local_muzzle)
-	_mesh.surface_add_vertex(local_aim)
-	# Subtle double-thickness highlight when heavy .45 is equipped
-	if is_heavy:
+	_mesh.surface_add_vertex(local_end)
+	if is_heavy and not is_blocked:
 		var side: Vector3 = Vector3(0.0, 0.028, 0.0)
 		_mesh.surface_add_vertex(local_muzzle + side)
-		_mesh.surface_add_vertex(local_aim + side)
+		_mesh.surface_add_vertex(local_end + side)
 		_mesh.surface_add_vertex(local_muzzle - side)
-		_mesh.surface_add_vertex(local_aim - side)
+		_mesh.surface_add_vertex(local_end - side)
 	_mesh.surface_end()
+
+	# If blocked by a wall/cover/railing, draw a crisp crimson X right on the blocker.
+	if is_blocked:
+		var xr: float = 0.22
+		_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _mat_reticle)
+		_mesh.surface_add_vertex(local_end + Vector3(-xr, -xr, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(xr, xr, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(-xr, xr, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(xr, -xr, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(0.0, -xr, -xr))
+		_mesh.surface_add_vertex(local_end + Vector3(0.0, xr, xr))
+		_mesh.surface_end()
+		return
 
 	if has_lock:
 		# 2. Vertical dashed drop-line from locked 3D target point down to target's floor
@@ -99,7 +120,6 @@ func update_visuals(
 		for i: int in 4:
 			_mesh.surface_add_vertex(pts_z[i])
 			_mesh.surface_add_vertex(pts_z[(i + 1) % 4])
-		# Floor anchor ring cross at drop_bottom
 		var fr: float = 0.28
 		_mesh.surface_add_vertex(drop_bottom + Vector3(-fr, 0.03, 0.0))
 		_mesh.surface_add_vertex(drop_bottom + Vector3(fr, 0.03, 0.0))
@@ -107,13 +127,12 @@ func update_visuals(
 		_mesh.surface_add_vertex(drop_bottom + Vector3(0.0, 0.03, fr))
 		_mesh.surface_end()
 	else:
-		# Subtle ground cursor tick
 		var gr: float = 0.18
 		_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _mat_reticle)
-		_mesh.surface_add_vertex(local_aim + Vector3(-gr, 0.04, 0.0))
-		_mesh.surface_add_vertex(local_aim + Vector3(gr, 0.04, 0.0))
-		_mesh.surface_add_vertex(local_aim + Vector3(0.0, 0.04, -gr))
-		_mesh.surface_add_vertex(local_aim + Vector3(0.0, 0.04, gr))
+		_mesh.surface_add_vertex(local_end + Vector3(-gr, 0.04, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(gr, 0.04, 0.0))
+		_mesh.surface_add_vertex(local_end + Vector3(0.0, 0.04, -gr))
+		_mesh.surface_add_vertex(local_end + Vector3(0.0, 0.04, gr))
 		_mesh.surface_end()
 
 

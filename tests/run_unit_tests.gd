@@ -178,7 +178,7 @@ func _test_mixamo_animator_and_scene() -> void:
 	var ragdoll: MixamoRagdoll = MixamoRagdoll.new()
 	var rag_ok: bool = ragdoll.setup(swat)
 	_assert(rag_ok, "MixamoRagdoll setup succeeded on Swat.fbx")
-	_assert(ragdoll.bone_count == 11, "MixamoRagdoll built 11 PhysicalBone3D capsules (got %d)" % ragdoll.bone_count)
+	_assert(ragdoll.bone_count == 13, "MixamoRagdoll built 13 PhysicalBone3D capsules (got %d)" % ragdoll.bone_count)
 	_assert(ragdoll.simulator != null, "PhysicalBoneSimulator3D attached to Skeleton3D")
 	_assert(not ragdoll.is_active, "ragdoll starts inactive")
 	ragdoll.free()

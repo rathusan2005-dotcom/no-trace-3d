@@ -52,6 +52,7 @@ var _flashlight: SpotLight3D
 var _vision_mesh: ImmediateMesh
 var _vision_inst: MeshInstance3D
 var _vision_mat: StandardMaterial3D
+var _ring_mat: StandardMaterial3D
 var _laser_mesh: ImmediateMesh
 var _laser_inst: MeshInstance3D
 var _laser_mat: StandardMaterial3D
@@ -147,6 +148,10 @@ func _setup_vision_cone() -> void:
 	_vision_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_vision_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_vision_mat.albedo_color = Color(0.28, 0.78, 0.96, 0.14)
+	_ring_mat = StandardMaterial3D.new()
+	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_mat.albedo_color = Color(0.35, 0.85, 1.0, 0.48)
 	add_child(_vision_inst)
 
 
@@ -413,7 +418,7 @@ func _tick_electrocution(delta: float) -> void:
 		collision_layer = 0
 		collision_mask = 0
 		if _ragdoll != null:
-			_ragdoll.activate(Vector3(0.0, -0.4, 0.3), 10.0, AimSolver.FocusZone.CENTER)
+			_ragdoll.activate(Vector3(0.0, -0.2, 0.25), 2.5, AimSolver.FocusZone.CENTER)
 		_status_label.text = "ACCIDENT KILL · NO TRACE OK"
 		_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
 
@@ -611,7 +616,7 @@ func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool, shot_dir: Vector3 = V
 	collision_layer = 0
 	collision_mask = 0
 	_flashlight.visible = false
-	var impulse: float = 95.0 if is_heavy else 38.0
+	var impulse: float = 16.0 if is_heavy else 6.5
 	if _ragdoll != null:
 		_ragdoll.activate(shot_dir, impulse, zone)
 	_status_label.text = "HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy else "DOWNED")
@@ -628,7 +633,7 @@ func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
-		_ragdoll.activate(from_dir, 14.0, AimSolver.FocusZone.CENTER)
+		_ragdoll.activate(from_dir, 2.5, AimSolver.FocusZone.CENTER)
 	_status_label.text = "SILENT TAKEDOWN"
 	_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)
 	return true
@@ -643,7 +648,7 @@ func apply_tripwire_shock() -> bool:
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
-		_ragdoll.activate(Vector3(0.0, 0.2, 0.3), 18.0, AimSolver.FocusZone.CENTER)
+		_ragdoll.activate(Vector3(0.0, -0.2, 0.2), 2.5, AimSolver.FocusZone.CENTER)
 	_status_label.text = "SHOCK TRIPWIRE KO"
 	_status_label.modulate = Color(0.32, 0.95, 1.0, 1.0)
 	return true
@@ -718,11 +723,13 @@ func _has_los_to_point(target_pos: Vector3, max_dist: float) -> bool:
 func _draw_vision_cone() -> void:
 	_vision_mesh.clear_surfaces()
 	var range_d: float = 6.8 if _in_dark_room else sight_range
-	var col: Color = Color(0.26, 0.78, 0.96, 0.13)
+	var other_floor: bool = _is_other_floor()
+	var alpha_mult: float = 0.38 if other_floor else 1.0
+	var col: Color = Color(0.26, 0.78, 0.96, 0.14 * alpha_mult)
 	if state == State.ALERT:
-		col = Color(1.0, 0.22, 0.18, 0.20)
+		col = Color(1.0, 0.22, 0.18, 0.22 * alpha_mult)
 	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
-		col = Color(1.0, 0.74, 0.22, 0.18)
+		col = Color(1.0, 0.74, 0.22, 0.19 * alpha_mult)
 	_vision_mat.albedo_color = col
 
 	var fwd: Vector3 = _get_facing_forward()
@@ -742,6 +749,25 @@ func _draw_vision_cone() -> void:
 		_vision_mesh.surface_add_vertex(p1)
 	_vision_mesh.surface_end()
 
+	# Crisp floor anchor ring under same-floor guards for instant spatial clarity
+	if not other_floor:
+		_ring_mat.albedo_color = Color(0.92, 0.28, 0.24, 0.65) if state == State.ALERT else Color(0.35, 0.85, 1.0, 0.45)
+		_vision_mesh.surface_begin(Mesh.PRIMITIVE_LINES, _ring_mat)
+		var r: float = 0.56
+		var segs: int = 16
+		for s: int in segs:
+			var r0: float = TAU * float(s) / segs
+			var r1: float = TAU * float(s + 1) / segs
+			_vision_mesh.surface_add_vertex(apex + Vector3(cos(r0) * r, 0.02, sin(r0) * r))
+			_vision_mesh.surface_add_vertex(apex + Vector3(cos(r1) * r, 0.02, sin(r1) * r))
+		_vision_mesh.surface_end()
+
+
+func _is_other_floor() -> bool:
+	if _player_ref == null:
+		return false
+	return absf(global_position.y - _player_ref.global_position.y) > 1.8
+
 
 func _draw_warning_laser(target_world: Vector3) -> void:
 	_laser_mesh.clear_surfaces()
@@ -754,15 +780,19 @@ func _draw_warning_laser(target_world: Vector3) -> void:
 
 
 func _update_status_badge() -> void:
+	var floor_prefix: String = "[%s] " % floor_label if _is_other_floor() else ""
 	if state == State.ALERT:
-		_status_label.text = "!"
+		_status_label.text = "%s!" % floor_prefix
 		_status_label.modulate = Color(1.0, 0.24, 0.20, 1.0)
 	elif state == State.SUSPICIOUS or state == State.INVESTIGATING:
-		_status_label.text = "?"
+		_status_label.text = "%s?" % floor_prefix
 		_status_label.modulate = Color(1.0, 0.78, 0.24, 1.0)
 	elif is_enforcer:
-		_status_label.text = "●"
+		_status_label.text = "%s●" % floor_prefix
 		_status_label.modulate = Color(1.0, 1.0, 1.0, 0.98)
+	elif _is_other_floor():
+		_status_label.text = floor_label
+		_status_label.modulate = Color(0.52, 0.76, 0.92, 0.75)
 	else:
 		_status_label.text = ""
 

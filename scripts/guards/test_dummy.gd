@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 			collision_layer = 0
 			collision_mask = 0
 			if _ragdoll != null:
-				_ragdoll.activate(Vector3(0.0, -0.4, 0.3), 10.0, AimSolver.FocusZone.CENTER)
+				_ragdoll.activate(Vector3(0.0, -0.2, 0.25), 2.5, AimSolver.FocusZone.CENTER)
 			elif _animator != null:
 				_animator.play_state("dying", 0.12, 1.25, true)
 			_status_label.text = "ACCIDENT KILL · NO TRACE OK"
@@ -145,7 +145,7 @@ func apply_shot(
 	is_accident = false
 	collision_layer = 0
 	collision_mask = 0
-	var impulse: float = 95.0 if is_heavy else 38.0
+	var impulse: float = 16.0 if is_heavy else 6.5
 	if _ragdoll != null:
 		_ragdoll.activate(shot_dir, impulse, zone)
 	elif _animator != null:
@@ -171,7 +171,7 @@ func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
 	collision_layer = 0
 	collision_mask = 0
 	if _ragdoll != null:
-		_ragdoll.activate(from_dir, 14.0, AimSolver.FocusZone.CENTER)
+		_ragdoll.activate(from_dir, 2.5, AimSolver.FocusZone.CENTER)
 	elif _animator != null:
 		_animator.play_state("dying", 0.08, 1.4, true)
 	_status_label.text = "SILENT TAKEDOWN"

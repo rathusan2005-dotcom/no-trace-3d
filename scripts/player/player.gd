@@ -40,6 +40,8 @@ var _muzzle_timer: float = 0.0
 var _takedown_lock_timer: float = 0.0
 var _focus_active: bool = false
 var _last_aim_result: Dictionary = {}
+var _shot_blocked: bool = false
+var _shot_hit_point: Vector3 = Vector3.ZERO
 var _status_toast: String = ""
 var _toast_timer: float = 0.0
 var _dragged_guard: GuardController = null
@@ -307,16 +309,22 @@ func _update_aim_and_rotation(dt: float) -> void:
 
 	if _aim_visuals != null:
 		if is_holstered or trap_mode:
+			_shot_blocked = false
 			_aim_visuals.hide_laser()
 		else:
-			var muzzle_world: Vector3 = global_position + Vector3(0.0, 1.02 if is_crouching else 1.32, 0.0) + _get_facing_forward() * 0.48
+			var muzzle_world: Vector3 = global_position + Vector3(0.0, 0.88 if is_crouching else 1.38, 0.0) + _get_facing_forward() * 0.48
+			var los: Dictionary = _check_ballistic_los(muzzle_world, aim_point)
+			_shot_blocked = bool(los["blocked"])
+			_shot_hit_point = los["hit_point"]
 			_aim_visuals.update_visuals(
 				muzzle_world,
 				aim_point,
 				bool(res["has_lock"]),
 				target_floor_y,
 				zone,
-				is_heavy_equipped
+				is_heavy_equipped,
+				_shot_blocked,
+				_shot_hit_point
 			)
 
 
@@ -386,10 +394,19 @@ func _try_fire() -> void:
 	var target: Object = _last_aim_result.get("target")
 	var zone: AimSolver.FocusZone = _last_aim_result.get("zone", AimSolver.FocusZone.CENTER)
 	var aim_point: Vector3 = _last_aim_result.get("point", global_position + Vector3.FORWARD)
-	var muzzle_world: Vector3 = global_position + Vector3(0.0, 1.02 if is_crouching else 1.32, 0.0)
+	var muzzle_world: Vector3 = global_position + Vector3(0.0, 0.88 if is_crouching else 1.38, 0.0) + _get_facing_forward() * 0.48
 	var shot_dir: Vector3 = (aim_point - muzzle_world).normalized()
 	if shot_dir.length_squared() < 0.001:
 		shot_dir = Vector3.FORWARD
+
+	# Real ballistic LOS check — NEVER shoot through walls, containers, or railings!
+	var los: Dictionary = _check_ballistic_los(muzzle_world, aim_point)
+	if bool(los["blocked"]):
+		var hit_pos: Vector3 = los["hit_point"]
+		_spawn_wall_impact_spark(hit_pos)
+		AudioManager.play_sfx("res://assets/audio/bullet_impact.mp3", 0.06, 0.5)
+		_show_toast("SHOT BLOCKED BY COVER")
+		return
 
 	if target != null and target is Node and (target as Node).is_in_group("accident_hazards"):
 		var puddle: AccidentPuddle = (target as Node).get_meta("puddle_owner") as AccidentPuddle
@@ -404,6 +421,36 @@ func _try_fire() -> void:
 			_show_toast("HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy_equipped else "SILENCED KILL"))
 		elif outcome == "WOUNDED":
 			_show_toast("KNEE SHOT — WOUNDED")
+
+
+func _check_ballistic_los(muzzle_world: Vector3, target_world: Vector3) -> Dictionary:
+	var dist: float = muzzle_world.distance_to(target_world)
+	if dist < 0.08:
+		return {"blocked": false, "hit_point": target_world}
+	var dir: Vector3 = (target_world - muzzle_world) / dist
+	# Pull endpoint slightly short of target surface so a target flush with a wall isn't false-blocked.
+	var q_end: Vector3 = muzzle_world + dir * maxf(0.05, dist - 0.14)
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		muzzle_world,
+		q_end,
+		1 | (1 << 6)  # Layer 1: World | Layer 7: Cover
+	)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		return {"blocked": true, "hit_point": hit["position"]}
+	return {"blocked": false, "hit_point": target_world}
+
+
+func _spawn_wall_impact_spark(pos: Vector3) -> void:
+	var spark: OmniLight3D = OmniLight3D.new()
+	spark.light_color = Color(1.0, 0.78, 0.34, 1.0)
+	spark.light_energy = 5.5
+	spark.omni_range = 3.2
+	get_tree().current_scene.add_child(spark)
+	spark.global_position = pos
+	var tw: Tween = create_tween()
+	tw.tween_property(spark, "light_energy", 0.0, 0.12)
+	tw.tween_callback(spark.queue_free)
 
 
 func _try_takedown() -> void:
@@ -590,9 +637,10 @@ func _push_hud() -> void:
 		var floor_lbl: String = str(target.floor_label)
 		var zone: AimSolver.FocusZone = _last_aim_result.get("zone", AimSolver.FocusZone.CENTER)
 		var zname: String = "HEAD" if zone == AimSolver.FocusZone.HEAD else ("KNEES" if zone == AimSolver.FocusZone.KNEES else "CENTER")
-		lock_text = "LOCK: %s · %s" % [floor_lbl, zname]
+		var blk: String = " · BLOCKED" if _shot_blocked else ""
+		lock_text = "LOCK: %s · %s%s" % [floor_lbl, zname, blk]
 	elif target != null and target is Node and (target as Node).is_in_group("accident_hazards"):
-		lock_text = "LOCK: ⚡ OVERHEAD CABLE"
+		lock_text = "LOCK: ⚡ OVERHEAD CABLE%s" % (" · BLOCKED" if _shot_blocked else "")
 
 	hud_updated.emit({
 		"rating": GameState.evaluator.rating_label(),
