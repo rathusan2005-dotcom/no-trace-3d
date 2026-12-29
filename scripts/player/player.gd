@@ -11,6 +11,9 @@ signal hud_updated(state: Dictionary)
 
 @export var camera_path: NodePath
 @export var aim_visuals_path: NodePath
+@export var starting_lures: int = 2
+@export var starting_smoke: int = 2
+@export var starting_tripwires: int = 1
 
 var aim_solver: AimSolver = AimSolver.new()
 var focus_ctrl: FocusController
@@ -26,6 +29,7 @@ var active_disguise: String = ""
 var ammo_9mm: int = 6
 var ammo_45: int = 3
 var lures_left: int = 2
+var smoke_left: int = 2
 var tripwires_left: int = 1
 var trap_mode: bool = false
 var flashlight_on: bool = false
@@ -61,6 +65,9 @@ func _ready() -> void:
 	impact_feel = ImpactFeel.new(cfg)
 	ammo_9mm = cfg.silenced_9mm_start_ammo
 	ammo_45 = cfg.loud_45_start_ammo
+	lures_left = starting_lures
+	smoke_left = starting_smoke
+	tripwires_left = starting_tripwires
 
 	_camera = get_node_or_null(camera_path) as OrthoFollowCamera
 	if _camera != null:
@@ -150,6 +157,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			is_heavy_equipped = true
 			is_holstered = false
 			_show_toast(".45 HEAVY")
+	elif event.is_action_pressed("equip_utility"):
+		_throw_smoke()
 	elif event.is_action_pressed("equip_trap"):
 		if tripwires_left <= 0:
 			_show_toast("NO TRIPWIRES LEFT")
@@ -474,6 +483,17 @@ func _try_fire() -> void:
 			_show_toast(puddle.trigger_zap())
 			return
 
+	if target != null and target is Node:
+		var target_node: Node = target as Node
+		if target_node.has_meta("camera_owner"):
+			var cam: SecurityCamera = target_node.get_meta("camera_owner") as SecurityCamera
+			if cam != null:
+				_show_toast(cam.apply_shot(shot_dir))
+				return
+		if target is SecurityCamera:
+			_show_toast((target as SecurityCamera).apply_shot(shot_dir))
+			return
+
 	if target != null and target.has_method("apply_shot"):
 		var outcome: String = str(target.apply_shot(zone, is_heavy_equipped, shot_dir))
 		if outcome == "KILL":
@@ -586,6 +606,19 @@ func _throw_lure() -> void:
 	get_tree().current_scene.add_child(lure)
 	lure.launch(global_position + Vector3(0.0, 1.25, 0.0), Vector3(target_pos.x, global_position.y + 0.05, target_pos.z))
 	_show_toast("LURE THROWN (%d LEFT)" % lures_left)
+
+
+func _throw_smoke() -> void:
+	if smoke_left <= 0:
+		_show_toast("NO SMOKE LEFT")
+		return
+	smoke_left -= 1
+	var raw_pt: Variant = _last_aim_result.get("point", global_position + _get_facing_forward() * 6.0)
+	var target_pos: Vector3 = raw_pt as Vector3 if raw_pt is Vector3 else global_position + _get_facing_forward() * 6.0
+	var smoke: SmokeCanister = SmokeCanister.new()
+	get_tree().current_scene.add_child(smoke)
+	smoke.launch(global_position + Vector3(0.0, 1.25, 0.0), Vector3(target_pos.x, global_position.y + 0.05, target_pos.z))
+	_show_toast("SMOKE CANISTER (%d LEFT)" % smoke_left)
 
 
 func _place_tripwire() -> void:
@@ -701,10 +734,14 @@ func _push_hud() -> void:
 		lock_text = "LOCK: %s · %s%s" % [floor_lbl, zname, blk]
 	elif target != null and target is Node and (target as Node).is_in_group("accident_hazards"):
 		lock_text = "LOCK: ⚡ OVERHEAD CABLE%s" % (" · BLOCKED" if _shot_blocked else "")
+	elif target != null and ((target is Node and (target as Node).has_meta("camera_owner")) or target is SecurityCamera):
+		lock_text = "LOCK: ◉ CCTV CAMERA%s" % (" · BLOCKED" if _shot_blocked else "")
 
 	hud_updated.emit({
 		"rating": GameState.evaluator.rating_label(),
-		"objective": "EXTRACT AT SOUTH GATE" if GameState.objective_complete else "SECURE 2F SECURITY INTEL",
+		"mission_title": GameState.mission_title,
+		"covenant_broken": GameState.evaluator.covenant_broken(),
+		"objective": GameState.get_objective_summary(),
 		"objective_done": GameState.objective_complete,
 		"complete": GameState.infiltration_complete,
 		"downed": is_downed,
@@ -713,6 +750,7 @@ func _push_hud() -> void:
 		"hp": hp,
 		"max_hp": max_hp,
 		"lures": lures_left,
+		"smoke": smoke_left,
 		"traps": tripwires_left,
 		"trap_mode": trap_mode,
 		"disguise": active_disguise,
@@ -734,22 +772,31 @@ func _apply_outfit_tint() -> void:
 	var meshes: Array[MeshInstance3D] = []
 	_collect_meshes(_model_root, meshes)
 
-	var is_tech: bool = active_disguise == "technician"
 	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.68, 0.56, 0.16, 1.0) if is_tech else Color(0.11, 0.13, 0.16, 1.0)
 	body_mat.roughness = 0.62
 	body_mat.metallic = 0.22
 	body_mat.rim_enabled = true
 	body_mat.rim = 0.65
 	body_mat.emission_enabled = true
-	body_mat.emission = Color(0.24, 0.18, 0.04, 1.0) if is_tech else Color(0.03, 0.12, 0.18, 1.0)
 	body_mat.emission_energy_multiplier = 0.35
 
 	var visor_mat: StandardMaterial3D = StandardMaterial3D.new()
-	visor_mat.albedo_color = Color(1.0, 0.88, 0.28, 1.0) if is_tech else Color(0.24, 0.85, 1.0, 1.0)
 	visor_mat.emission_enabled = true
-	visor_mat.emission = visor_mat.albedo_color
 	visor_mat.emission_energy_multiplier = 1.8
+
+	if active_disguise == "port_security":
+		body_mat.albedo_color = Color(0.20, 0.30, 0.44, 1.0)
+		body_mat.emission = Color(0.05, 0.12, 0.22, 1.0)
+		visor_mat.albedo_color = Color(0.88, 0.96, 1.0, 1.0)
+	elif active_disguise == "technician":
+		body_mat.albedo_color = Color(0.68, 0.56, 0.16, 1.0)
+		body_mat.emission = Color(0.24, 0.18, 0.04, 1.0)
+		visor_mat.albedo_color = Color(1.0, 0.88, 0.28, 1.0)
+	else:
+		body_mat.albedo_color = Color(0.11, 0.13, 0.16, 1.0)
+		body_mat.emission = Color(0.03, 0.12, 0.18, 1.0)
+		visor_mat.albedo_color = Color(0.24, 0.85, 1.0, 1.0)
+	visor_mat.emission = visor_mat.albedo_color
 
 	for m: MeshInstance3D in meshes:
 		if m.name == "Soldier_body":

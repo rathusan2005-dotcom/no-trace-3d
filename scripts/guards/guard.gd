@@ -27,7 +27,10 @@ enum CombatPhase {
 	BURST,
 }
 
+@export var guard_id: String = ""
 @export var guard_name: String = "OIS GUARD"
+@export var faction: String = "meridian"
+@export var is_civilian: bool = false
 @export var floor_label: String = "1F"
 @export var is_enforcer: bool = false
 @export var patrol_points: Array[Vector3] = []
@@ -41,6 +44,7 @@ enum CombatPhase {
 
 var state: State = State.PATROL
 var is_accident: bool = false
+var is_non_lethal: bool = false
 var suspicion: float = 0.0
 var is_being_dragged: bool = false
 
@@ -431,12 +435,18 @@ func _tick_electrocution(delta: float) -> void:
 		_smoke_particles.emitting = true
 		state = State.DOWNED
 		is_accident = true
+		is_non_lethal = false
 		collision_layer = 0
 		collision_mask = 0
 		if _ragdoll != null:
 			_ragdoll.activate(Vector3(0.0, -0.15, 0.2), 0.65, AimSolver.FocusZone.CENTER)
-		_status_label.text = "ACCIDENT KILL · NO TRACE OK"
-		_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
+		if is_civilian:
+			GameState.evaluator.record_civilian_killed()
+			_status_label.text = "COVENANT BROKEN — CIVILIAN!"
+			_status_label.modulate = Color(1.0, 0.24, 0.20, 1.0)
+		else:
+			_status_label.text = "ACCIDENT KILL · NO TRACE OK"
+			_status_label.modulate = Color(0.45, 0.95, 0.85, 1.0)
 
 
 func _scan_for_player(delta: float) -> void:
@@ -516,6 +526,49 @@ func _scan_for_evidence() -> void:
 					_investigate_timer = 0.0
 					_flashlight.visible = true
 					state = State.INVESTIGATING
+
+	for cam_node: Node in get_tree().get_nodes_in_group("security_cameras"):
+		if not (cam_node is SecurityCamera):
+			continue
+		var cam: SecurityCamera = cam_node as SecurityCamera
+		if not cam.is_shot_evidence or cam.evidence_reported:
+			continue
+		var cam_pos: Vector3 = cam.get_ground_position()
+		var cam_dist: float = global_position.distance_to(cam_pos)
+		if cam_dist > sight_range * 0.95:
+			continue
+		var seen_cam: bool = cam_dist <= 2.6
+		if not seen_cam:
+			var flat_cam: Vector3 = Vector3(cam_pos.x - global_position.x, 0.0, cam_pos.z - global_position.z)
+			if flat_cam.length_squared() > 0.05:
+				var cam_angle_deg: float = rad_to_deg(acos(clampf(_get_facing_forward().dot(flat_cam.normalized()), -1.0, 1.0)))
+				if cam_angle_deg <= sight_half_angle_deg and _has_los_to_point(cam_pos + Vector3(0.0, 1.2, 0.0), sight_range):
+					seen_cam = true
+		if seen_cam:
+			cam.evidence_reported = true
+			GameState.evaluator.record_camera_discovered()
+			dispatch_investigate(cam_pos)
+
+
+func dispatch_investigate(world_pos: Vector3) -> void:
+	if state in [State.DOWNED, State.HIDDEN, State.ELECTROCUTING, State.WOUNDED_KNEES, State.ALERT]:
+		return
+	_investigate_target = world_pos
+	if _nav_agent != null:
+		_nav_agent.target_position = world_pos
+	_investigate_timer = 0.0
+	_base_yaw = _model_root.rotation.y if _model_root != null else _base_yaw
+	if _flashlight != null:
+		_flashlight.visible = true
+	state = State.INVESTIGATING
+
+
+func set_patrol_points(new_pts: Array[Vector3]) -> void:
+	patrol_points = new_pts.duplicate()
+	_patrol_idx = 0
+	_wait_timer = 0.0
+	if state == State.PATROL and not patrol_points.is_empty() and _nav_agent != null:
+		_nav_agent.target_position = patrol_points[0]
 
 
 func enter_alert(last_pos: Vector3, propagate: bool = false) -> void:
@@ -630,14 +683,20 @@ func apply_shot(zone: AimSolver.FocusZone, is_heavy: bool, shot_dir: Vector3 = V
 
 	state = State.DOWNED
 	is_accident = false
+	is_non_lethal = false
 	collision_layer = 0
 	collision_mask = 0
 	_flashlight.visible = false
 	var kick: float = 4.6 if is_heavy else 1.6
 	if _ragdoll != null:
 		_ragdoll.activate(shot_dir, kick, zone)
-	_status_label.text = "HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy else "DOWNED")
-	_status_label.modulate = Color(1.0, 0.38, 0.28, 1.0)
+	if is_civilian:
+		GameState.evaluator.record_civilian_killed()
+		_status_label.text = "COVENANT BROKEN — CIVILIAN!"
+		_status_label.modulate = Color(1.0, 0.24, 0.20, 1.0)
+	else:
+		_status_label.text = "HEADSHOT" if zone == AimSolver.FocusZone.HEAD else (".45 KILL" if is_heavy else "DOWNED")
+		_status_label.modulate = Color(1.0, 0.38, 0.28, 1.0)
 	return "KILL"
 
 
@@ -646,12 +705,13 @@ func apply_takedown(from_dir: Vector3 = Vector3.FORWARD) -> bool:
 		return false
 	state = State.DOWNED
 	is_accident = false
+	is_non_lethal = true
 	collision_layer = 0
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
 		_ragdoll.activate(from_dir, 0.65, AimSolver.FocusZone.CENTER)
-	_status_label.text = "SILENT TAKEDOWN"
+	_status_label.text = "NON-LETHAL CHOKE — HIDE" if is_civilian else "SILENT TAKEDOWN"
 	_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)
 	return true
 
@@ -661,13 +721,18 @@ func apply_tripwire_shock() -> bool:
 		return false
 	state = State.DOWNED
 	is_accident = false
+	is_non_lethal = true
 	collision_layer = 0
 	collision_mask = 0
 	_flashlight.visible = false
 	if _ragdoll != null:
 		_ragdoll.activate(Vector3(0.0, -0.15, 0.2), 0.65, AimSolver.FocusZone.CENTER)
-	_status_label.text = "SHOCK TRIPWIRE KO"
-	_status_label.modulate = Color(0.32, 0.95, 1.0, 1.0)
+	if is_civilian:
+		_status_label.text = "NON-LETHAL CHOKE — HIDE"
+		_status_label.modulate = Color(0.55, 0.92, 1.0, 1.0)
+	else:
+		_status_label.text = "SHOCK TRIPWIRE KO"
+		_status_label.modulate = Color(0.32, 0.95, 1.0, 1.0)
 	return true
 
 
@@ -734,7 +799,12 @@ func _has_los_to_point(target_pos: Vector3, max_dist: float) -> bool:
 	if origin.distance_to(target_pos) > max_dist:
 		return false
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, target_pos, 1 | (1 << 6))
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return false
+	for smoke: Node in get_tree().get_nodes_in_group("smoke_clouds"):
+		if smoke.has_method("blocks_segment") and bool(smoke.call("blocks_segment", origin, target_pos)):
+			return false
+	return true
 
 
 func _draw_vision_cone() -> void:
@@ -819,19 +889,25 @@ func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
 
 func _apply_guard_tint() -> void:
 	var body_mat: StandardMaterial3D = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.28, 0.22, 0.24, 1.0) if is_enforcer else Color(0.22, 0.27, 0.36, 1.0)
 	body_mat.roughness = 0.58
 	body_mat.metallic = 0.22
 	body_mat.rim_enabled = true
 	body_mat.rim = 0.85
 	body_mat.rim_tint = 0.35
 	body_mat.emission_enabled = true
-	body_mat.emission = Color(0.24, 0.10, 0.10, 1.0) if is_enforcer else Color(0.14, 0.18, 0.26, 1.0)
 	body_mat.emission_energy_multiplier = 0.45
 
 	var visor_mat: StandardMaterial3D = StandardMaterial3D.new()
 	visor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	visor_mat.albedo_color = Color(2.4, 2.3, 2.2, 1.0) if is_enforcer else Color(2.8, 0.42, 0.36, 1.0)
+
+	if faction == "port_authority":
+		body_mat.albedo_color = Color(0.20, 0.30, 0.44, 1.0)
+		body_mat.emission = Color(0.08, 0.14, 0.24, 1.0)
+		visor_mat.albedo_color = Color(2.4, 1.8, 0.6, 1.0) if is_enforcer else Color(0.90, 0.96, 1.0, 1.0)
+	else:
+		body_mat.albedo_color = Color(0.16, 0.17, 0.20, 1.0)
+		body_mat.emission = Color(0.20, 0.08, 0.08, 1.0) if is_enforcer else Color(0.10, 0.11, 0.14, 1.0)
+		visor_mat.albedo_color = Color(2.6, 2.5, 2.4, 1.0) if is_enforcer else Color(2.9, 0.34, 0.28, 1.0)
 
 	for m: MeshInstance3D in _mesh_instances:
 		if m.name == "Soldier_body":

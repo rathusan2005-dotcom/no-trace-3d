@@ -8,9 +8,16 @@ extends NavigationRegion3D
 @export var agent_height: float = 1.75
 @export var agent_max_climb: float = 0.50
 @export var agent_max_slope: float = 42.0
+@export var auto_bake_on_ready: bool = true
 
 
 func _ready() -> void:
+	_ensure_nav_mesh()
+	if auto_bake_on_ready:
+		call_deferred("_bake_safe")
+
+
+func _ensure_nav_mesh() -> void:
 	if navigation_mesh == null:
 		var nm: NavigationMesh = NavigationMesh.new()
 		nm.agent_radius = agent_radius
@@ -22,10 +29,14 @@ func _ready() -> void:
 		nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 		nm.geometry_collision_mask = 1
 		navigation_mesh = nm
-	call_deferred("_bake_safe")
+
+
+func bake_now() -> void:
+	_ensure_nav_mesh()
+	if navigation_mesh.get_polygon_count() == 0:
+		bake_navigation_mesh(false)
 
 
 func _bake_safe() -> void:
 	# Skip redundant expensive bake if already populated in editor.
-	if navigation_mesh.get_polygon_count() == 0:
-		bake_navigation_mesh(false)
+	bake_now()

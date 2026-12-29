@@ -7,12 +7,15 @@ var _failed: int = 0
 func _init() -> void:
 	print("=== No Trace: Second Blood — Headless Unit & Scene Tests ===")
 	_test_no_trace_evaluator()
+	_test_multi_objective_tracker()
+	_test_smoke_canister_geometry()
 	_test_aim_solver_focus_flick()
 	_test_focus_controller()
 	_test_impact_feel()
 	_test_disguise_rules()
 	_test_extraction_rules()
 	_test_clusters_and_shaders()
+	_test_campaign_scripts_and_scenes()
 	_test_mixamo_animator_and_scene()
 
 	print("\nResults: %d passed, %d failed" % [_passed, _failed])
@@ -55,6 +58,77 @@ func _test_no_trace_evaluator() -> void:
 	ev.reset()
 	ev.record_alarm()
 	_assert(ev.evaluate() == NoTraceEvaluator.Rating.COMPROMISED, "alarm downgrades to COMPROMISED")
+
+	ev.reset()
+	_assert(ev.evaluate() == NoTraceEvaluator.Rating.NO_TRACE, "reset fresh run is NO_TRACE")
+	_assert(not ev.covenant_broken(), "fresh run covenant not broken")
+
+	ev.record_civilian_killed()
+	_assert(ev.covenant_broken(), "civilian kill breaks covenant")
+	_assert(ev.evaluate() == NoTraceEvaluator.Rating.COMPROMISED, "civilian kill evaluates to COMPROMISED")
+	_assert(ev.rating_label() == "COVENANT BROKEN", "civilian kill label is COVENANT BROKEN")
+
+	ev.reset()
+	_assert(not ev.covenant_broken(), "reset clears covenant_broken")
+	_assert(ev.evaluate() == NoTraceEvaluator.Rating.NO_TRACE, "reset restores NO_TRACE after covenant breach")
+
+
+func _test_multi_objective_tracker() -> void:
+	print("\n[MultiObjectiveTracker]")
+	var tracker: MultiObjectiveTracker = MultiObjectiveTracker.new()
+	_assert(tracker.get_summary() == "", "empty tracker summary is empty")
+	_assert(not tracker.all_complete(), "empty tracker is not all_complete")
+
+	tracker.add_objective("obj_a", "Disable Relay")
+	tracker.add_objective("obj_b", "Extract Ledger")
+	tracker.add_objective("obj_a", "Duplicate Relay")
+	_assert(tracker.total_count() == 2, "duplicate add ignored (total_count == 2)")
+
+	var first_a: bool = tracker.complete_objective("obj_a")
+	_assert(first_a, "completing obj_a returns true")
+	var dup_a: bool = tracker.complete_objective("obj_a")
+	_assert(not dup_a, "completing obj_a twice returns false")
+
+	var partial: String = tracker.get_summary("EXTRACT BOAT")
+	_assert(partial.contains("[1/2]"), "partial summary contains [1/2]")
+	_assert(partial.contains("Extract Ledger"), "partial summary contains remaining title")
+
+	var first_b: bool = tracker.complete_objective("obj_b")
+	_assert(first_b, "completing obj_b returns true")
+	_assert(tracker.all_complete(), "all objectives complete returns true")
+	_assert(tracker.get_summary("EXTRACT BOAT") == "EXTRACT BOAT", "completed summary equals extract label")
+
+	tracker.reset()
+	_assert(tracker.total_count() == 0, "reset clears total_count")
+	_assert(not tracker.all_complete(), "reset clears all_complete")
+	_assert(tracker.get_summary("EXTRACT BOAT") == "", "reset clears summary")
+
+
+func _test_smoke_canister_geometry() -> void:
+	print("\n[SmokeCanister Geometry]")
+	var center: Vector3 = Vector3(0.0, 1.0, 0.0)
+	var radius: float = 3.0
+
+	_assert(
+		SmokeCanister.segment_intersects_sphere(Vector3(-5.0, 1.0, 0.0), Vector3(5.0, 1.0, 0.0), center, radius),
+		"direct segment through cloud returns true"
+	)
+	_assert(
+		not SmokeCanister.segment_intersects_sphere(Vector3(-5.0, 1.0, 3.5), Vector3(5.0, 1.0, 3.5), center, radius),
+		"grazing miss outside radius returns false"
+	)
+	_assert(
+		not SmokeCanister.segment_intersects_sphere(Vector3(-8.0, 1.0, 0.0), Vector3(-3.5, 1.0, 0.0), center, radius),
+		"short segment stopping outside cloud returns false"
+	)
+	_assert(
+		SmokeCanister.segment_intersects_sphere(Vector3(1.0, 1.0, 0.0), Vector3(1.0, 1.0, 0.0), center, radius),
+		"zero-length point inside cloud returns true"
+	)
+	_assert(
+		not SmokeCanister.segment_intersects_sphere(Vector3(4.0, 1.0, 0.0), Vector3(4.0, 1.0, 0.0), center, radius),
+		"zero-length point outside cloud returns false"
+	)
 
 
 func _test_aim_solver_focus_flick() -> void:
@@ -180,6 +254,25 @@ func _test_clusters_and_shaders() -> void:
 	pfx.toggle_mode()
 	_assert(pfx.get_mode_label() == "RETRO", "NoirPostFx toggles back to RETRO")
 	pfx.free()
+
+
+func _test_campaign_scripts_and_scenes() -> void:
+	print("\n[Campaign Scripts & Scenes]")
+	var script_paths: Array[String] = [
+		"res://scripts/systems/comms_director.gd",
+		"res://scripts/ui/comms_overlay.gd",
+		"res://scripts/interactables/security_camera.gd",
+		"res://scripts/interactables/security_terminal.gd",
+		"res://scripts/interactables/mission_objective_node.gd",
+		"res://scripts/interactables/smoke_canister.gd",
+		"res://scripts/maps/mission_01_pier14.gd",
+	]
+	for sp: String in script_paths:
+		var scr: Script = load(sp) as Script
+		_assert(scr != null, "script loads: %s" % sp.get_file())
+
+	var pier_scene: PackedScene = load("res://scenes/maps/mission_01_pier14.tscn") as PackedScene
+	_assert(pier_scene != null, "scene loads: mission_01_pier14.tscn")
 
 
 func _test_mixamo_animator_and_scene() -> void:

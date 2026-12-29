@@ -10,6 +10,7 @@ var _mono_font: SystemFont
 var _objective_label: Label
 var _rating_label: Label
 var _disguise_label: Label
+var _map_title_label: Label
 var _style_label: Label
 var _timer_label: Label
 var _hp_bar: ProgressBar
@@ -98,10 +99,10 @@ func _build_ui() -> void:
 
 	var map_panel: PanelContainer = PanelContainer.new()
 	map_panel.add_theme_stylebox_override("panel", _make_panel_style())
-	var map_lbl: Label = Label.new()
-	map_lbl.text = "BERTH 04 · VERTICAL SLICE"
-	_style_label_node(map_lbl, 12, Color(0.78, 0.86, 0.92, 0.92))
-	map_panel.add_child(map_lbl)
+	_map_title_label = Label.new()
+	_map_title_label.text = "BERTH 04 · VERTICAL SLICE"
+	_style_label_node(_map_title_label, 12, Color(0.78, 0.86, 0.92, 0.92))
+	map_panel.add_child(_map_title_label)
 	tr_row.add_child(map_panel)
 
 	var style_panel: PanelContainer = PanelContainer.new()
@@ -265,13 +266,19 @@ func _build_ui() -> void:
 
 func _on_hud_updated(state: Dictionary) -> void:
 	var rating: String = str(state["rating"])
+	var covenant_broken: bool = bool(state.get("covenant_broken", false))
 	_rating_label.text = rating
 	var rcol: Color = Color(0.32, 0.92, 1.0, 1.0)
-	if rating == "UNSEEN":
+	if covenant_broken:
+		rcol = Color(1.0, 0.24, 0.20, 1.0)
+	elif rating == "UNSEEN":
 		rcol = Color(1.0, 0.72, 0.24, 1.0)
 	elif rating != "NO TRACE":
 		rcol = Color(1.0, 0.30, 0.24, 1.0)
 	_rating_label.add_theme_color_override("font_color", rcol)
+
+	if _map_title_label != null:
+		_map_title_label.text = str(state.get("mission_title", "BERTH 04 · VERTICAL SLICE"))
 
 	var obj_done: bool = bool(state["objective_done"])
 	_objective_label.text = str(state["objective"])
@@ -300,7 +307,13 @@ func _on_hud_updated(state: Dictionary) -> void:
 	var ammo: int = int(state["ammo"])
 	_weapon_ammo.text = "--" if weapon in ["HOLSTERED", "TRAP MODE"] else "%02d" % ammo
 	_weapon_name.text = weapon
-	_hotbar_label.text = "[1] 9MM  [2] .45  [4] TRAP:%d  [Q] LURE:%d  [T] DISG  [V] FX" % [int(state["traps"]), int(state["lures"])]
+	var smoke_count: int = int(state.get("smoke", 0))
+	var lure_count: int = int(state.get("lures", 0))
+	var trap_count: int = int(state.get("traps", 0))
+	var hotbar_text: String = "[1] 9MM  [2] .45  [3] SMOKE:%d  [Q] LURE:%d  [T] DISG  [V] FX" % [smoke_count, lure_count]
+	if trap_count > 0:
+		hotbar_text += "  [4] TRAP:%d" % trap_count
+	_hotbar_label.text = hotbar_text
 
 	_lock_label.text = str(state["lock_text"])
 	_toast_label.text = str(state["toast"])
@@ -316,13 +329,17 @@ func _on_hud_updated(state: Dictionary) -> void:
 		_end_panel.visible = true
 		_end_title.text = "INFILTRATION COMPLETE — %s" % rating
 		_end_title.add_theme_color_override("font_color", rcol)
-		_end_details.text = "TIME %02d:%02d  ·  ACCIDENT KILLS: %d\nPRESS [R] TO REPLAY" % [
+		var end_text: String = "TIME %02d:%02d  ·  ACCIDENT KILLS: %d" % [
 			secs / 60, secs % 60, int(state["accidents"])
 		]
+		if covenant_broken:
+			end_text += "\nCIVILIAN PORT GUARD KILLED — COVENANT BROKEN"
+		end_text += "\nPRESS [R] TO REPLAY"
+		_end_details.text = end_text
 	elif bool(state["downed"]):
 		_end_panel.visible = true
 		_end_title.text = "AGENT DOWN"
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.30, 0.24, 1.0))
-		_end_details.text = "PRESS [R] TO RESTART"
+		_end_details.text = "CIVILIAN PORT GUARD KILLED — COVENANT BROKEN\nPRESS [R] TO RESTART" if covenant_broken else "PRESS [R] TO RESTART"
 	else:
 		_end_panel.visible = false

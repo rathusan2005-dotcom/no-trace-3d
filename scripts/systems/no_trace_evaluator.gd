@@ -15,6 +15,7 @@ var spotted_by_hostile: bool = false
 var alarm_triggered: bool = false
 var evidence_discovered_count: int = 0
 var accident_kills_count: int = 0
+var civilian_killed_count: int = 0
 
 
 func reset() -> void:
@@ -22,6 +23,7 @@ func reset() -> void:
 	alarm_triggered = false
 	evidence_discovered_count = 0
 	accident_kills_count = 0
+	civilian_killed_count = 0
 
 
 func record_body_discovered(is_accident: bool) -> void:
@@ -47,7 +49,17 @@ func record_alarm() -> void:
 	alarm_triggered = true
 
 
+func record_civilian_killed() -> void:
+	civilian_killed_count += 1
+
+
+func covenant_broken() -> bool:
+	return civilian_killed_count > 0
+
+
 func evaluate() -> Rating:
+	if civilian_killed_count > 0:
+		return Rating.COMPROMISED
 	if spotted_by_hostile or alarm_triggered:
 		return Rating.COMPROMISED
 	if evidence_discovered_count > 0:
@@ -56,6 +68,8 @@ func evaluate() -> Rating:
 
 
 func rating_label() -> String:
+	if civilian_killed_count > 0:
+		return "COVENANT BROKEN"
 	match evaluate():
 		Rating.NO_TRACE:
 			return "NO TRACE"

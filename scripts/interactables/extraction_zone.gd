@@ -4,6 +4,8 @@ extends Area3D
 ## Dynamic Extraction pad: opens immediately once GameState.objective_complete is true
 ## and NO living guard is actively ALERT.
 
+signal extracted()
+
 @export var zone_size: Vector3 = Vector3(4.2, 2.0, 2.6)
 
 var _player_inside: bool = false
@@ -80,6 +82,7 @@ func _process(_delta: float) -> void:
 
 	if can_go and _player_inside:
 		GameState.infiltration_complete = true
+		extracted.emit()
 		AudioManager.play_sfx("res://assets/audio/bgm/mission_complete.mp3", 0.0, -6.0)
 
 

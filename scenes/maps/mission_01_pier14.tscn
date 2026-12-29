@@ -1,0 +1,77 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/mission_01_pier14.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/camera/ortho_follow_camera.gd" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/systems/runtime_nav_baker.gd" id="3_nav"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="Script" path="res://scripts/player/aim_visuals.gd" id="5_aim"]
+[ext_resource type="Script" path="res://scripts/systems/cutaway_controller.gd" id="6_cutaway"]
+[ext_resource type="Script" path="res://scripts/ui/minimal_hud.gd" id="7_hud"]
+[ext_resource type="Script" path="res://scripts/ui/comms_overlay.gd" id="8_comms"]
+
+[sub_resource type="Environment" id="Environment_noir"]
+background_mode = 1
+background_color = Color(0.032, 0.05, 0.072, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.06, 0.1, 0.15, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 4
+glow_enabled = true
+glow_intensity = 0.42
+glow_bloom = 0.15
+glow_hdr_threshold = 0.92
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.017
+volumetric_fog_albedo = Color(0.28, 0.39, 0.48, 1)
+volumetric_fog_emission = Color(0.018, 0.028, 0.042, 1)
+
+[node name="Mission01Pier14" type="Node3D"]
+script = ExtResource("1_map")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_noir")
+
+[node name="OrthoCamera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.7071069, -0.4952512, 0.5047041, 0, 0.7136034, 0.7005499, -0.70710665, -0.4952514, 0.5047043, -1.2, 25, 31.8)
+projection = 1
+current = true
+size = 14.5
+near = -30.0
+far = 160.0
+script = ExtResource("2_cam")
+target_path = NodePath("../Player")
+base_offset = Vector3(18, 25, 18)
+base_ortho_size = 14.5
+focus_ortho_size = 17.0
+
+[node name="MoonKeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8364627, 0.43600872, -0.33200392, 0, 0.6058201, 0.7956016, 0.54802394, -0.66549104, 0.50674593, 0, 0, 0)
+light_color = Color(0.54, 0.72, 0.92, 1)
+light_energy = 0.62
+shadow_enabled = true
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+script = ExtResource("3_nav")
+auto_bake_on_ready = false
+
+[node name="AimVisuals" type="Node3D" parent="."]
+script = ExtResource("5_aim")
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.2, 0.05, 13.8)
+camera_path = NodePath("../OrthoCamera3D")
+aim_visuals_path = NodePath("../AimVisuals")
+starting_lures = 2
+starting_smoke = 2
+starting_tripwires = 0
+
+[node name="CutawayController" type="Node" parent="."]
+script = ExtResource("6_cutaway")
+player_path = NodePath("../Player")
+
+[node name="MinimalHud" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")
+player_path = NodePath("../Player")
+
+[node name="CommsOverlay" type="CanvasLayer" parent="."]
+script = ExtResource("8_comms")

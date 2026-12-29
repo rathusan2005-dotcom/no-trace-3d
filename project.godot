@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="No Trace: Second Blood"
-run/main_scene="res://scenes/maps/greybox_vertical_slice.tscn"
+run/main_scene="res://scenes/maps/mission_01_pier14.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 

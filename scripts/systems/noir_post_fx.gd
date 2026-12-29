@@ -19,10 +19,10 @@ enum VisualMode {
 const MODE_CONFIGS: Dictionary = {
 	VisualMode.RETRO: {
 		"label": "RETRO",
-		"pixel_size": 2.6,
-		"normal_edge": 0.16,
-		"depth_edge": 0.62,
-		"dither": 0.50,
+		"pixel_size": 2.85,
+		"normal_edge": 0.18,
+		"depth_edge": 0.66,
+		"dither": 0.58,
 	},
 	VisualMode.CLEAN_INK: {
 		"label": "CLEAN INK",
