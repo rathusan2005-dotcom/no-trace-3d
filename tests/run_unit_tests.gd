@@ -165,9 +165,18 @@ func _test_clusters_and_shaders() -> void:
 		"res://assets/shaders/sin_city_impact.gdshader",
 		"res://assets/shaders/wet_puddle.gdshader",
 		"res://assets/shaders/volumetric_cone.gdshader",
+		"res://assets/shaders/noir_post_fx.gdshader",
 	]:
 		var sh: Shader = load(sp) as Shader
 		_assert(sh != null, "shader loads: %s" % sp.get_file())
+
+	var pfx: NoirPostFx = NoirPostFx.new()
+	_assert(pfx.get_mode_label() == "RETRO", "NoirPostFx defaults to RETRO")
+	pfx.toggle_mode()
+	_assert(pfx.get_mode_label() == "CLEAN INK", "NoirPostFx toggles to CLEAN INK")
+	pfx.toggle_mode()
+	_assert(pfx.get_mode_label() == "RETRO", "NoirPostFx toggles back to RETRO")
+	pfx.free()
 
 
 func _test_mixamo_animator_and_scene() -> void:

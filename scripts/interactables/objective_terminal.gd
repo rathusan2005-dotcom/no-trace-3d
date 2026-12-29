@@ -53,6 +53,7 @@ func _ready() -> void:
 	_label.outline_size = 8
 	_label.modulate = Color(1.0, 0.78, 0.26, 1.0)
 	_label.text = "[E] SECURE INTEL"
+	_label.visible = false
 	add_child(_label)
 
 

@@ -182,6 +182,7 @@ func _physics_process(delta: float) -> void:
 
 	if _camera != null:
 		_camera.set_focus_blend(float(focus_state["blend"]))
+		_camera.set_sin_city(_sin_city_strength)
 
 	if _muzzle_timer > 0.0:
 		_muzzle_timer -= unscaled_dt
@@ -702,7 +703,7 @@ func _push_hud() -> void:
 		"weapon": "TRAP MODE" if trap_mode else ("HOLSTERED" if is_holstered else (".45 HEAVY" if is_heavy_equipped else "9MM SILENCED")),
 		"ammo": ammo_45 if is_heavy_equipped else ammo_9mm,
 		"focus": focus_ctrl.concentration,
-		"sin_city": _sin_city_strength,
+		"style_mode": _camera.get_visual_mode_label() if _camera != null else "RETRO",
 		"in_cover": in_cover,
 		"lock_text": lock_text,
 		"context": _get_context_prompt(),

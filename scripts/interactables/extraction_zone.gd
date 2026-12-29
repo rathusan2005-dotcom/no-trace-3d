@@ -8,6 +8,7 @@ extends Area3D
 
 var _player_inside: bool = false
 var _pad_mat: StandardMaterial3D
+var _beacon_mat: StandardMaterial3D
 var _label: Label3D
 
 
@@ -36,6 +37,19 @@ func _ready() -> void:
 	pad.material_override = _pad_mat
 	add_child(pad)
 
+	_beacon_mat = StandardMaterial3D.new()
+	_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beacon_mat.albedo_color = Color(0.45, 0.52, 0.58, 0.9)
+	for cx: float in [-zone_size.x * 0.48, zone_size.x * 0.48]:
+		for cz: float in [-zone_size.z * 0.48, zone_size.z * 0.48]:
+			var post: MeshInstance3D = MeshInstance3D.new()
+			var pm: BoxMesh = BoxMesh.new()
+			pm.size = Vector3(0.08, 0.65, 0.08)
+			post.mesh = pm
+			post.position = Vector3(cx, 0.32, cz)
+			post.material_override = _beacon_mat
+			add_child(post)
+
 	_label = Label3D.new()
 	_label.position = Vector3(0.0, 1.5, 0.0)
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -43,6 +57,7 @@ func _ready() -> void:
 	_label.outline_size = 8
 	_label.modulate = Color(0.62, 0.70, 0.78, 0.85)
 	_label.text = "EXTRACTION (LOCKED)"
+	_label.visible = false
 	add_child(_label)
 
 
@@ -55,16 +70,13 @@ func _process(_delta: float) -> void:
 
 	if not GameState.objective_complete:
 		_pad_mat.albedo_color = Color(0.45, 0.52, 0.58, 0.20)
-		_label.text = "EXTRACTION (NEED 2F INTEL)"
-		_label.modulate = Color(0.62, 0.70, 0.78, 0.75)
+		_beacon_mat.albedo_color = Color(0.45, 0.52, 0.58, 0.85)
 	elif any_alert:
 		_pad_mat.albedo_color = Color(1.0, 0.24, 0.20, 0.35)
-		_label.text = "EXTRACTION BLOCKED (LOSE ALERT)"
-		_label.modulate = Color(1.0, 0.34, 0.28, 1.0)
+		_beacon_mat.albedo_color = Color(1.0, 0.24, 0.20, 1.0)
 	else:
 		_pad_mat.albedo_color = Color(0.24, 0.96, 0.72, 0.38)
-		_label.text = "EXTRACTION OPEN — STEP IN"
-		_label.modulate = Color(0.32, 0.98, 0.78, 1.0)
+		_beacon_mat.albedo_color = Color(0.24, 0.98, 0.76, 1.0)
 
 	if can_go and _player_inside:
 		GameState.infiltration_complete = true

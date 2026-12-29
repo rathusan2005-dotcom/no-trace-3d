@@ -46,6 +46,7 @@ func _ready() -> void:
 	_label.outline_size = 6
 	_label.modulate = Color(0.45, 0.88, 0.78, 0.90)
 	_label.text = "%s (%d/%d)" % [spot_label, stored_count, capacity]
+	_label.visible = false
 	add_child(_label)
 
 

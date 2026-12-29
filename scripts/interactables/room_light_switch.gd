@@ -50,6 +50,7 @@ func _ready() -> void:
 	_label.outline_size = 6
 	_label.modulate = Color(1.0, 0.80, 0.32, 0.92)
 	_label.text = "[E] CUT LIGHTS"
+	_label.visible = false
 	add_child(_label)
 
 

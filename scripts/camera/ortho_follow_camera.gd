@@ -12,6 +12,7 @@ extends Camera3D
 @export var aim_look_ahead_max: float = 1.8
 
 var _target: Node3D = null
+var _post_fx: NoirPostFx = null
 var _trauma: float = 0.0
 var _focus_blend: float = 0.0
 var _aim_offset: Vector3 = Vector3.ZERO
@@ -24,6 +25,19 @@ func _ready() -> void:
 	size = base_ortho_size
 	if not target_path.is_empty():
 		_target = get_node_or_null(target_path) as Node3D
+
+	_post_fx = NoirPostFx.new()
+	_post_fx.name = "NoirPostFx"
+	add_child(_post_fx)
+
+
+func set_sin_city(amount: float) -> void:
+	if _post_fx != null:
+		_post_fx.set_sin_city(amount)
+
+
+func get_visual_mode_label() -> String:
+	return _post_fx.get_mode_label() if _post_fx != null else "RETRO"
 
 
 func set_follow_target(node: Node3D) -> void:

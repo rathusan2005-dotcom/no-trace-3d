@@ -55,6 +55,7 @@ func _ready() -> void:
 	_prompt.outline_size = 8
 	_prompt.modulate = Color(0.45, 0.94, 1.0, 0.95)
 	_prompt.text = label_text
+	_prompt.visible = false
 	add_child(_prompt)
 
 

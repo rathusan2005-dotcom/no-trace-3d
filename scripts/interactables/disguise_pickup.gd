@@ -52,6 +52,7 @@ func _ready() -> void:
 	_label.outline_size = 6
 	_label.modulate = Color(1.0, 0.84, 0.26, 0.95)
 	_label.text = "[T] %s" % disguise_label
+	_label.visible = false
 	add_child(_label)
 
 
