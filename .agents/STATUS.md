@@ -18,4 +18,4 @@
   - **Trap Gadget:** **Shock Tripwire** (doorframe silent KO)
   - **Mixamo Strategy:** Small 6-clip base set up front (`Idle`, `Walk`, `Crouch Walk`, `Aim/Shoot`, `Takedown`, `Collapse`)
   - **Keybinds:** Placeholder semantic `InputMap` actions; finalize ergonomics after mechanics exist
-- **Next Step:** Playtest the dressed Tier 1 slice (`Cmd + B` in Godot 4.8), then pull in `~/Downloads/no_trace_6_mission_story_bible_v2.md` to lock **Mission 01** and rework/build the real campaign compound!
+- **Next Step:** Review locked [Story Bible V4](docs/story-bible-v4.md), then blueprint and build **Mission 01 — *Cold Return* (Pier 14 Intermodal Rail & Shipping Depot)** on top of the verified 2-pass `NoirPostFx` + Mixamo + ragdoll engine!
