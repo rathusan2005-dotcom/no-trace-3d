@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="TuningConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/tuning_config.gd" id="1_tuning"]
+
+[resource]
+script = ExtResource("1_tuning")
+player_walk_speed = 6.1
+player_crouch_speed = 3.2
+player_sprint_speed = 8.4
+silenced_9mm_start_ammo = 6
+silenced_9mm_noise_radius = 4.2
+loud_45_start_ammo = 3
+loud_45_noise_radius = 16.0
+guard_drop_pickup_radius = 0.95
+guard_drop_grace_sec = 0.35
+dms_countdown_sec = 18.0
+focus_duration_calm_sec = 5.5
+focus_combat_drain_mult = 1.85
+focus_regen_delay_sec = 0.75
+focus_regen_duration_sec = 4.2
+focus_depleted_recovery = 0.22
+focus_flick_threshold_px = 28.0
+hitstop_takedown_sec = 0.05
+hitstop_9mm_sec = 0.08
+hitstop_45_sec = 0.1
+sin_city_cooldown_sec = 0.36

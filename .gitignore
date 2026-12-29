@@ -1,0 +1,13 @@
+# Godot 4 generated artifacts
+.godot/
+.import/
+*.translation
+export_presets.cfg
+*.tmp
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+tmp/

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="20" fill="#0b1116"/>
+  <rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="#1e2d3a" stroke-width="2"/>
+  <!-- Cyan corner reticle brackets -->
+  <path d="M26 44V28h16M86 28h16v16M102 84v16H86M42 100H26V84" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="square"/>
+  <!-- Amber target diamond -->
+  <polygon points="64,34 94,64 64,94 34,64" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <!-- Center dot -->
+  <circle cx="64" cy="64" r="7" fill="#f59e0b"/>
+  <!-- Subtle numeral II mark -->
+  <rect x="57" y="106" width="4" height="10" fill="#38bdf8" opacity="0.85"/>
+  <rect x="67" y="106" width="4" height="10" fill="#38bdf8" opacity="0.85"/>
+</svg>
